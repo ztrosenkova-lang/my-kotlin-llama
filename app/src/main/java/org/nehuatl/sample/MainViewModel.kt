@@ -4068,6 +4068,55 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         }
     }
 
+    fun needsCategoryForMemorySave(newFullText: String): Boolean {
+        val trimmedNew = newFullText.trim()
+        if (trimmedNew.isEmpty()) return false
+        if (CATEGORIES.any { trimmedNew.contains(it) }) return false
+        val oldText = if (memoryFile.exists()) memoryFile.readText().trim() else ""
+        if (trimmedNew == oldText) return false
+        return true
+    }
+
+    fun saveMemoryWithCategory(newFullText: String, category: String) {
+        try {
+            if (!memoryFile.exists()) memoryFile.createNewFile()
+
+            val trimmed = newFullText.trim()
+            if (trimmed.isEmpty()) return
+
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+            val timestamp = dateFormat.format(Date())
+
+            val existing = memoryFile.readText()
+            val lines = existing.split("\n").toMutableList()
+
+            val categoryIndex = lines.indexOfFirst { it.trim() == category }
+            val entry = "[$timestamp] $trimmed"
+
+            if (categoryIndex == -1) {
+                lines.add("")
+                lines.add(category)
+                lines.add(entry)
+            } else {
+                var insertIndex = categoryIndex + 1
+                while (insertIndex < lines.size &&
+                       lines[insertIndex].isNotBlank() &&
+                       !CATEGORIES.any { lines[insertIndex].trim().startsWith(it) }) {
+                    insertIndex++
+                }
+                lines.add(insertIndex, entry)
+            }
+
+            memoryFile.writeText(lines.joinToString("\n"))
+            memorySearchEngine.clearCache()
+            Log.d(TAG, "Сохранено в категорию $category: $trimmed")
+            appendSystemMessage("🧠 Записано в $category")
+        } catch (e: Exception) {
+            Log.e(TAG, "Ошибка saveMemoryWithCategory: ${e.message}")
+            appendSystemMessage("❌ Ошибка сохранения")
+        }
+    }
+
     fun overwriteLongTermMemory(newFullText: String) {
         try {
             if (!memoryFile.exists()) {
@@ -4077,17 +4126,12 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             val oldText = memoryFile.readText()
             val trimmedNew = newFullText.trim()
 
-            // Если новый текст начинается со старого — пользователь только добавил в конец.
-            // Тогда добавляем только новые строки через appendToCategory (как «запомни ...»).
-            // Иначе — пересобираем весь файл (старое поведение).
             val oldTrimmed = oldText.trim()
             val onlyAdded = oldTrimmed.isNotEmpty() && trimmedNew.startsWith(oldTrimmed)
 
             if (onlyAdded) {
                 val addedPart = trimmedNew.removePrefix(oldTrimmed).trim()
                 if (addedPart.isNotEmpty()) {
-                    // Разбиваем добавленное на блоки по пустым строкам —
-                    // чтобы многострочная запись не разваливалась.
                     val blocks = addedPart.split(Regex("\n\\s*\n"))
                     for (block in blocks) {
                         val cleanBlock = block.trim()
@@ -4100,7 +4144,6 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 Log.d(TAG, "Добавлены только новые записи")
                 appendSystemMessage("🧠 База знаний обновлена (добавлены новые записи)")
             } else {
-                // Пользователь изменил старые записи — пересобираем как раньше
                 val lines = newFullText
                     .split("\n")
                     .map { it.trim() }
