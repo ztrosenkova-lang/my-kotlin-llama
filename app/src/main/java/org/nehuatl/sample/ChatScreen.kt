@@ -873,7 +873,9 @@ LaunchedEffect(isSpeaking) {
                 onSave = { viewModel.overwriteLongTermMemory(it) },
                 onRestoreBase = { viewModel.restoreBaseMemory() },
                 onDismiss = { showMemoryEditor = false },
-                colors = colors
+                colors = colors,
+                needsCategory = { viewModel.needsCategoryForMemorySave(it) },
+                onSaveWithCategory = { text, cat -> viewModel.saveMemoryWithCategory(text, cat) }
             )
         }
     }
@@ -8892,10 +8894,14 @@ private fun MemoryEditorDialog(
     onSave: (String) -> Unit,
     onRestoreBase: () -> Unit,
     onDismiss: () -> Unit,
-    colors: AppColors
+    colors: AppColors,
+    needsCategory: (String) -> Boolean = { false },
+    onSaveWithCategory: (String, String) -> Unit = { _, _ -> }
 ) {
     var textFieldValue by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(initialText)) }
     var searchQuery by remember { mutableStateOf("") }
+    var showCategoryPicker by remember { mutableStateOf(false) }
+    var pendingText by remember { mutableStateOf("") }
     val editorBringIntoView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val editorScope = rememberCoroutineScope()
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -8972,7 +8978,16 @@ private fun MemoryEditorDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
-                        onClick = { onSave(textFieldValue.text); onDismiss() },
+                        onClick = {
+                            val text = textFieldValue.text
+                            if (needsCategory(text)) {
+                                pendingText = text
+                                showCategoryPicker = true
+                            } else {
+                                onSave(text)
+                                onDismiss()
+                            }
+                        },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent,
                             contentColor = colors.background
@@ -9017,6 +9032,47 @@ private fun MemoryEditorDialog(
         },
         dismissButton = null
     )
+
+    if (showCategoryPicker) {
+        AlertDialog(
+            onDismissRequest = { showCategoryPicker = false },
+            title = { Text("📂 Выберите категорию", color = colors.text, fontSize = 16.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val categories = listOf(
+                        "[ПАРОЛЬ]", "[КОНТАКТ]", "[ПРАЙС]", "[ИНСТРУКЦИЯ]",
+                        "[АДРЕС]", "[ДАТА]", "[ОБЩЕЕ]", "[ТРАВЫ]",
+                        "[ГРИБЫ]", "[ОРИЕНТИРОВАНИЕ]"
+                    )
+                    categories.forEach { cat ->
+                        Button(
+                            onClick = {
+                                onSaveWithCategory(pendingText, cat)
+                                showCategoryPicker = false
+                                onDismiss()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(36.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = colors.background
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Text(cat, color = colors.background, fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showCategoryPicker = false }) {
+                    Text("Отмена", color = colors.accent)
+                }
+            },
+            containerColor = colors.surfaceGray
+        )
+    }
 }
 
 @Composable
