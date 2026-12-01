@@ -2808,7 +2808,9 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 return
             }
 
-            val category = determineCategory(text)
+            // Автоматическое угадывание категории отключено.
+            // Все записи через «запомни ...» идут в [ОБЩЕЕ].
+            val category = "[ОБЩЕЕ]"
             val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
             val timestamp = dateFormat.format(Date())
 
@@ -4143,13 +4145,94 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         }
     }
 
+    /**
+     * Находит записи в новом тексте, которые находятся вне категорий
+     * (до первого заголовка или между заголовками без [дата]).
+     * Возвращает список таких записей (по одной строке или блоку).
+     */
+    fun findUncategorizedEntries(newFullText: String): List<String> {
+        val lines = newFullText.split("\n")
+        val result = mutableListOf<String>()
+        var currentCategory: String? = null
+
+        for (line in lines) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            if (CATEGORIES.any { trimmed == it }) {
+                currentCategory = trimmed
+                continue
+            }
+            // Запись с датой — уже категоризирована (внутри категории)
+            if (trimmed.startsWith("[") && trimmed.contains("]") && trimmed.contains("20")) {
+                continue
+            }
+            // Если мы вне категории — это новая запись
+            if (currentCategory == null) {
+                result.add(trimmed)
+            }
+        }
+        return result
+    }
+
+    /**
+     * Вставляет записи без категории в выбранные категории и сохраняет.
+     * entriesToCategories: запись -> категория.
+     */
+    fun saveUncategorizedWithCategories(
+        newFullText: String,
+        entriesToCategories: Map<String, String>
+    ) {
+        try {
+            if (!memoryFile.exists()) memoryFile.createNewFile()
+
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+            val timestamp = dateFormat.format(Date())
+
+            val lines = newFullText.split("\n").toMutableList()
+            val remaining = entriesToCategories.toMutableMap()
+
+            // Удаляем старые вхождения записей без категории из текста
+            val cleanedLines = mutableListOf<String>()
+            for (line in lines) {
+                val trimmed = line.trim()
+                if (remaining.containsKey(trimmed)) {
+                    // пропускаем — вставим позже в нужную категорию
+                    continue
+                }
+                cleanedLines.add(line)
+            }
+
+            // Вставляем записи в категории
+            for ((entry, category) in entriesToCategories) {
+                val catIndex = cleanedLines.indexOfFirst { it.trim() == category }
+                val newEntry = "[$timestamp] $entry"
+                if (catIndex == -1) {
+                    cleanedLines.add("")
+                    cleanedLines.add(category)
+                    cleanedLines.add(newEntry)
+                } else {
+                    var insertIndex = catIndex + 1
+                    while (insertIndex < cleanedLines.size &&
+                           cleanedLines[insertIndex].isNotBlank() &&
+                           !CATEGORIES.any { cleanedLines[insertIndex].trim().startsWith(it) }) {
+                        insertIndex++
+                    }
+                    cleanedLines.add(insertIndex, newEntry)
+                }
+            }
+
+            memoryFile.writeText(cleanedLines.joinToString("\n").trim() + "\n")
+            memorySearchEngine.clearCache()
+            Log.d(TAG, "Записи разложены по категориям: ${entriesToCategories.size}")
+            appendSystemMessage("🧠 База знаний сохранена")
+        } catch (e: Exception) {
+            Log.e(TAG, "Ошибка saveUncategorizedWithCategories: ${e.message}")
+            appendSystemMessage("❌ Ошибка сохранения")
+        }
+    }
+
     fun needsCategoryForMemorySave(newFullText: String): Boolean {
-        val trimmedNew = newFullText.trim()
-        if (trimmedNew.isEmpty()) return false
-        if (CATEGORIES.any { trimmedNew.contains(it) }) return false
-        val oldText = if (memoryFile.exists()) memoryFile.readText().trim() else ""
-        if (trimmedNew == oldText) return false
-        return true
+        return findUncategorizedEntries(newFullText).isNotEmpty()
     }
 
     fun saveMemoryWithCategory(newFullText: String, category: String) {
@@ -4197,62 +4280,10 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             if (!memoryFile.exists()) {
                 memoryFile.createNewFile()
             }
-
-            val oldText = memoryFile.readText()
-            val trimmedNew = newFullText.trim()
-
-            val oldTrimmed = oldText.trim()
-            val onlyAdded = oldTrimmed.isNotEmpty() && trimmedNew.startsWith(oldTrimmed)
-
-            if (onlyAdded) {
-                val addedPart = trimmedNew.removePrefix(oldTrimmed).trim()
-                if (addedPart.isNotEmpty()) {
-                    val blocks = addedPart.split(Regex("\n\\s*\n"))
-                    for (block in blocks) {
-                        val cleanBlock = block.trim()
-                        if (cleanBlock.isEmpty()) continue
-                        if (CATEGORIES.any { cleanBlock == it }) continue
-                        appendToCategory(cleanBlock)
-                    }
-                }
-                memorySearchEngine.clearCache()
-                Log.d(TAG, "Добавлены только новые записи")
-                appendSystemMessage("🧠 База знаний обновлена (добавлены новые записи)")
-            } else {
-                val lines = newFullText
-                    .split("\n")
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-
-                val grouped = mutableMapOf<String, MutableList<String>>()
-
-                for (line in lines) {
-                    if (CATEGORIES.any { line == it }) continue
-                    val category = determineCategory(line)
-                    if (!grouped.containsKey(category)) {
-                        grouped[category] = mutableListOf()
-                    }
-                    grouped[category]!!.add(line)
-                }
-
-                val output = StringBuilder()
-
-                for (category in CATEGORIES) {
-                    val entries = grouped[category]
-                    if (entries != null && entries.isNotEmpty()) {
-                        output.append(category).append("\n")
-                        for (entry in entries) {
-                            output.append(entry).append("\n")
-                        }
-                        output.append("\n")
-                    }
-                }
-
-                memoryFile.writeText(output.toString().trim() + "\n")
-                memorySearchEngine.clearCache()
-                Log.d(TAG, "База знаний пересобрана")
-                appendSystemMessage("🧠 База знаний обновлена и упорядочена")
-            }
+            memoryFile.writeText(newFullText.trim() + "\n")
+            memorySearchEngine.clearCache()
+            Log.d(TAG, "База знаний сохранена как есть")
+            appendSystemMessage("🧠 База знаний сохранена")
         } catch (e: Exception) {
             Log.e(TAG, "Ошибка перезаписи базы знаний: ${e.message}")
         }
