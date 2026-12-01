@@ -377,6 +377,8 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     private var userMessageCount = 0
 
         private var isTtsEnabled = false
+    @Volatile
+    private var useSherpa = true
     // Флаг «TTS выключается прямо сейчас». Пока он true — ACTION_TTS_READY
     // игнорируется, чтобы запоздавший broadcast от убитого сервиса
     // не включал кнопку обратно.
@@ -2164,27 +2166,44 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     }
 
            fun enableTts() {
-        // Если TTS выключается прямо сейчас — не даём включить, чтобы
-        // не было гонки между ACTION_STOP и ACTION_TTS_READY.
         if (isTtsShuttingDown) {
             appendSystemMessage("⏳ Подождите, TTS выключается...")
             return
         }
 
-        // Уже включено и готово
+        // Если Sherpa был выгружен — запускаем его снова
+        if (!useSherpa) {
+            useSherpa = true
+            isTtsEnabled = true
+            _isTtsReady.value = false
+            appendSystemMessage("🔄 Запуск Sherpa...")
+            val ttsStartIntent = Intent(getApplication<Application>(), TtsService::class.java)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    getApplication<Application>().startForegroundService(ttsStartIntent)
+                } else {
+                    getApplication<Application>().startService(ttsStartIntent)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start TtsService: ${e.message}")
+                useSherpa = false
+                _isTtsReady.value = false
+                appendSystemMessage("❌ Не удалось запустить Sherpa: ${e.message}")
+            }
+            return
+        }
+
         if (_isTtsReady.value && isTtsEnabled) {
             appendSystemMessage("🔊 Озвучка уже включена")
             return
         }
 
-        // Включено, но сервис ещё не готов — просто ставим флаг
         if (_isTtsReady.value && !isTtsEnabled) {
             isTtsEnabled = true
             appendSystemMessage("🔊 Озвучка включена")
             return
         }
 
-        // Нужно запустить сервис заново
         isTtsEnabled = true
         _isTtsReady.value = false
         appendSystemMessage("🔄 Инициализация офлайн голосового движка...")
@@ -2206,17 +2225,15 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     }
 
               fun disableTts() {
-        isTtsEnabled = false
-        _isSpeaking.value = false
+        // Не выключаем озвучку полностью — переключаем на Android TTS.
+        // Sherpa выгружаем из памяти (ACTION_STOP), но isTtsEnabled остаётся true.
+        useSherpa = false
         _isTtsReady.value = false
         _isPreparingSpeech.value = false
-        // Ставим флаг «выключаемся», чтобы запоздавший ACTION_TTS_READY
-        // от убитого сервиса не включил кнопку обратно.
         isTtsShuttingDown = true
-        appendSystemMessage("🔇 Озвучка отключена, TTS выгружен из памяти")
-        Log.d(TAG, "TTS disabled")
+        appendSystemMessage("🔇 Sherpa выгружен. Озвучка через Android TTS")
+        Log.d(TAG, "Sherpa disabled, switching to Android TTS")
 
-        // Шлём ACTION_STOP, чтобы сервис снял foreground и остановился сам.
         val ttsStopIntent = Intent(getApplication<Application>(), TtsService::class.java).apply {
             action = TtsService.ACTION_STOP
         }
@@ -2226,8 +2243,6 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             Log.w(TAG, "Failed to send ACTION_STOP to TtsService: ${e.message}")
         }
 
-        // Снимаем флаг через 3 секунды — этого хватит, чтобы сервис успел
-        // умереть и не прислал ACTION_TTS_READY повторно.
         scope.launch {
             delay(3000)
             isTtsShuttingDown = false
@@ -2326,6 +2341,11 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                      fun speakText(text: String) {
         if (!isTtsEnabled || text.isBlank()) {
             _isPreparingSpeech.value = false
+            return
+        }
+        // Если Sherpa выгружен — говорим через Android TTS
+        if (!useSherpa) {
+            speakWithAndroidTts(text, "ru")
             return
         }
         val identifier = languageIdentifier
