@@ -875,7 +875,9 @@ LaunchedEffect(isSpeaking) {
                 onDismiss = { showMemoryEditor = false },
                 colors = colors,
                 needsCategory = { viewModel.needsCategoryForMemorySave(it) },
-                onSaveWithCategory = { text, cat -> viewModel.saveMemoryWithCategory(text, cat) }
+                onSaveWithCategory = { text, cat -> viewModel.saveMemoryWithCategory(text, cat) },
+                findEntries = { viewModel.findUncategorizedEntries(it) },
+                onSaveWithCategories = { text, map -> viewModel.saveUncategorizedWithCategories(text, map) }
             )
         }
     }
@@ -8896,12 +8898,17 @@ private fun MemoryEditorDialog(
     onDismiss: () -> Unit,
     colors: AppColors,
     needsCategory: (String) -> Boolean = { false },
-    onSaveWithCategory: (String, String) -> Unit = { _, _ -> }
+    onSaveWithCategory: (String, String) -> Unit = { _, _ -> },
+    findEntries: (String) -> List<String> = { emptyList() },
+    onSaveWithCategories: (String, Map<String, String>) -> Unit = { _, _ -> }
 ) {
     var textFieldValue by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(initialText)) }
     var searchQuery by remember { mutableStateOf("") }
     var showCategoryPicker by remember { mutableStateOf(false) }
-    var pendingText by remember { mutableStateOf("") }
+    var pendingEntries by remember { mutableStateOf<List<String>>(emptyList()) }
+    var pendingIndex by remember { mutableStateOf(0) }
+    var chosenCategories by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var pendingFullText by remember { mutableStateOf("") }
     val editorBringIntoView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val editorScope = rememberCoroutineScope()
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -8980,8 +8987,13 @@ private fun MemoryEditorDialog(
                     Button(
                         onClick = {
                             val text = textFieldValue.text
-                            if (needsCategory(text)) {
-                                pendingText = text
+                            val entries = needsCategory(text)
+                            if (entries) {
+                                // Передаём в диалог — но список записей получим в момент открытия
+                                pendingFullText = text
+                                pendingEntries = emptyList()
+                                pendingIndex = 0
+                                chosenCategories = emptyMap()
                                 showCategoryPicker = true
                             } else {
                                 onSave(text)
@@ -9034,11 +9046,27 @@ private fun MemoryEditorDialog(
     )
 
     if (showCategoryPicker) {
+        // При открытии — получаем список записей без категории
+        val entries = remember(showCategoryPicker) { findEntries(pendingFullText) }
+        val currentIndex = pendingIndex.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
+        val currentEntry = entries.getOrNull(currentIndex) ?: ""
+
         AlertDialog(
             onDismissRequest = { showCategoryPicker = false },
-            title = { Text("📂 Выберите категорию", color = colors.text, fontSize = 16.sp) },
+            title = {
+                Text(
+                    "📂 Категория для записи ${currentIndex + 1} из ${entries.size}",
+                    color = colors.text, fontSize = 14.sp
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        currentEntry.take(200) + if (currentEntry.length > 200) "..." else "",
+                        color = colors.text.copy(alpha = 0.7f),
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
                     val categories = listOf(
                         "[ПАРОЛЬ]", "[КОНТАКТ]", "[ПРАЙС]", "[ИНСТРУКЦИЯ]",
                         "[АДРЕС]", "[ДАТА]", "[ОБЩЕЕ]", "[ТРАВЫ]",
@@ -9047,9 +9075,16 @@ private fun MemoryEditorDialog(
                     categories.forEach { cat ->
                         Button(
                             onClick = {
-                                onSaveWithCategory(pendingText, cat)
-                                showCategoryPicker = false
-                                onDismiss()
+                                val newMap = chosenCategories + (currentEntry to cat)
+                                chosenCategories = newMap
+                                if (currentIndex + 1 < entries.size) {
+                                    pendingIndex = currentIndex + 1
+                                } else {
+                                    // Все записи разложены — сохраняем
+                                    onSaveWithCategories(pendingFullText, newMap)
+                                    showCategoryPicker = false
+                                    onDismiss()
+                                }
                             },
                             modifier = Modifier.fillMaxWidth().height(36.dp),
                             colors = ButtonDefaults.buttonColors(
