@@ -2531,6 +2531,8 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         Log.d(TAG, "Cloud state set to Ready for model: $modelId")
     }
 
+    fun isSherpaEnabled(): Boolean = useSherpa
+
         /**
      * Стеммер Портера (Snowball) для русского языка.
      * Приводит слово к псевдо-корню, чтобы "штукатурка", "штукатурные",
