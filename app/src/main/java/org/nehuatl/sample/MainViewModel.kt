@@ -126,7 +126,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         private const val NIGHT_START_HOUR = 19   // 19:00 — начало тёмной темы
         private const val MANUAL_OVERRIDE_MS = 1 * 60 * 60 * 1000L  // 6 часов
 
-    private val CATEGORIES = listOf("[ПАРОЛЬ]", "[КОНТАКТ]", "[ПРАЙС]", "[ИНСТРУКЦИЯ]", "[АДРЕС]", "[ДАТА]", "[ОБЩЕЕ]", "[ТРАВЫ]", "[ГРИБЫ]", "[ОРИЕНТИРОВАНИЕ]")
+    private val CATEGORIES = listOf("[ПАРОЛЬ]", "[КОНТАКТ]", "[ПРАЙС]", "[ИНСТРУКЦИЯ]", "[АДРЕС]", "[ДАТА]", "[ОБЩЕЕ]", "[ТРАВЫ]", "[ГРИБЫ]", "[ОРИЕНТИРОВАНИЕ]", "[ЛЕКЦИИ]")
     }
 
     private val viewModelJob = SupervisorJob()
@@ -2883,15 +2883,70 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         }
     }
     
-    private fun searchMemory(query: String, category: String? = null): String {
+      private fun searchMemory(query: String, category: String? = null): String {
         return try {
             val result = memorySearchEngine.search(query, category)
-            Log.d(TAG, "Search result for '$query': ${if (result.isEmpty()) "empty" else "found ${result.split("\n").size} lines"}")
-            result
+            val expanded = expandLectureResults(result)
+            Log.d(TAG, "Search result for '$query': ${if (expanded.isEmpty()) "empty" else "found ${expanded.split("\n").size} lines"}")
+            expanded
         } catch (e: Exception) {
             Log.e(TAG, "Memory search error: ${e.message}", e)
             ""
         }
+    }
+
+    /**
+     * Если найденная строка принадлежит категории [ЛЕКЦИИ] — добавляет
+     * продолжение записи (строки до следующего [дата] или заголовка категории).
+     * Для остальных категорий — возвращает как есть.
+     */
+    private fun expandLectureResults(result: String): String {
+        if (result.isEmpty()) return result
+        if (!memoryFile.exists()) return result
+
+        val allLines = memoryFile.readText().split("\n")
+
+        // Определяем категорию для каждой строки файла
+        // (идём сверху вниз, запоминаем текущий заголовок категории)
+        val lineCategories = arrayOfNulls<String>(allLines.size)
+        var currentCategory: String? = null
+        for (i in allLines.indices) {
+            val trimmed = allLines[i].trim()
+            if (CATEGORIES.any { trimmed == it }) {
+                currentCategory = trimmed
+            }
+            lineCategories[i] = currentCategory
+        }
+
+        // Собираем результат: для каждой найденной строки проверяем категорию
+        val resultLines = result.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+        val added = mutableSetOf<String>()
+        val out = mutableListOf<String>()
+
+        for (line in resultLines) {
+            if (!added.add(line)) continue
+            out.add(line)
+
+            // Ищем эту строку в файле
+            val idx = allLines.indexOfFirst { it.trim() == line }
+            if (idx < 0) continue
+
+            val category = lineCategories[idx] ?: continue
+            if (category != "[ЛЕКЦИИ]") continue
+
+            // Расширяем до следующего [дата] или заголовка категории
+            var j = idx + 1
+            while (j < allLines.size) {
+                val next = allLines[j].trim()
+                if (next.isEmpty()) { j++; continue }
+                if (CATEGORIES.any { next == it }) break
+                if (next.startsWith("[") && next.contains("]") && next.contains("20")) break
+                if (added.add(next)) out.add(next)
+                j++
+            }
+        }
+
+        return out.joinToString("\n")
     }
 
         private fun searchBrain(query: String): String {
