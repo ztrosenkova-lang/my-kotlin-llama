@@ -9414,10 +9414,9 @@ private fun BibliotekaDialog(
 
         val (text, isRussian) = segmentQueue[currentSegmentIndex]
 
-        // Предсинтез следующего русского сегмента в WAV, пока играет текущий.
-        // Не трогаем, если он уже в очереди или уже синтезируется.
+        // Предсинтез следующего русского сегмента в WAV — только если Sherpa включён.
         val nextIndex = currentSegmentIndex + 1
-        if (nextIndex < segmentQueue.size) {
+        if (viewModel.isSherpaEnabled() && nextIndex < segmentQueue.size) {
             val (nextText, nextIsRussian) = segmentQueue[nextIndex]
             if (nextIsRussian && !prefetchedFiles.containsKey(nextIndex) && !prefetchingIndices.contains(nextIndex)) {
                 prefetchingIndices = prefetchingIndices + nextIndex
@@ -9433,7 +9432,13 @@ private fun BibliotekaDialog(
         }
 
         if (isRussian) {
-            if (mediaPlayer == null) {
+            if (!viewModel.isSherpaEnabled()) {
+                // Sherpa выгружен — русский сегмент через Android TTS
+                if (!isSpeaking && !englishSegmentPlaying) {
+                    englishSegmentPlaying = true
+                    viewModel.speakText(text)
+                }
+            } else if (mediaPlayer == null) {
                 val prefetched = prefetchedFiles[currentSegmentIndex]
                 if (prefetched != null && prefetched.exists()) {
                     // Уже предсинтезирован — играем сразу
