@@ -9377,6 +9377,7 @@ private fun BibliotekaDialog(
     var segmentQueue by remember { mutableStateOf<List<Pair<String, Boolean>>>(emptyList()) }
     var currentSegmentIndex by remember { mutableStateOf(-1) }
     var englishSegmentPlaying by remember { mutableStateOf(false) }
+    var lastSpokenIndex by remember { mutableStateOf(-1) }
     var isReading by remember { mutableStateOf(false) }
     var isPaused by remember { mutableStateOf(false) }
     var fontSizeSp by remember { mutableStateOf(12) }
@@ -9434,7 +9435,8 @@ private fun BibliotekaDialog(
         if (isRussian) {
             if (!viewModel.isSherpaEnabled()) {
                 // Sherpa выгружен — русский сегмент через Android TTS
-                if (!isSpeaking && !englishSegmentPlaying) {
+                if (!isSpeaking && !englishSegmentPlaying && lastSpokenIndex != currentSegmentIndex) {
+                    lastSpokenIndex = currentSegmentIndex
                     englishSegmentPlaying = true
                     viewModel.speakText(text)
                 }
@@ -9488,6 +9490,7 @@ private fun BibliotekaDialog(
             // TTS доиграл (или не начинал) — двигаемся дальше.
             // Если isSpeaking вообще не становился true — это ловит страховка ниже.
             englishSegmentPlaying = false
+            lastSpokenIndex = -1
             if (currentSegmentIndex + 1 < segmentQueue.size) {
                 currentSegmentIndex = currentSegmentIndex + 1
             } else {
@@ -9715,10 +9718,11 @@ private fun BibliotekaDialog(
                                             isPaused = false
                                             viewModel.setSpeaking(true)
                                             mediaPlayer?.start()
-                                        } else {
+                                    } else {
                                         isReading = true
                                         isPaused = false
                                         englishSegmentPlaying = false
+                                        lastSpokenIndex = -1
                                         val startChunk = findChunkForSentence(
                                             currentSentenceIndex, bookChunks, bookSentences
                                         ).takeIf { it >= 0 } ?: 0
