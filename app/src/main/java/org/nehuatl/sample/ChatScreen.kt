@@ -9046,55 +9046,87 @@ private fun MemoryEditorDialog(
     )
 
     if (showCategoryPicker) {
-        // При открытии — получаем список записей без категории
         val entries = remember(showCategoryPicker) { findEntries(pendingFullText) }
         val currentIndex = pendingIndex.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
         val currentEntry = entries.getOrNull(currentIndex) ?: ""
 
         AlertDialog(
             onDismissRequest = { showCategoryPicker = false },
+            shape = RoundedCornerShape(20.dp),
             title = {
                 Text(
-                    "📂 Категория для записи ${currentIndex + 1} из ${entries.size}",
-                    color = colors.text, fontSize = 14.sp
+                    "📂 Категория ${currentIndex + 1} из ${entries.size}",
+                    color = colors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
                         currentEntry.take(200) + if (currentEntry.length > 200) "..." else "",
-                        color = colors.text.copy(alpha = 0.7f),
+                        color = colors.text.copy(alpha = 0.6f),
                         fontSize = 11.sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.background.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                            .padding(10.dp)
                     )
+
                     val categories = listOf(
                         "[ПАРОЛЬ]", "[КОНТАКТ]", "[ПРАЙС]", "[ИНСТРУКЦИЯ]",
                         "[АДРЕС]", "[ДАТА]", "[ОБЩЕЕ]", "[ТРАВЫ]",
                         "[ГРИБЫ]", "[ОРИЕНТИРОВАНИЕ]", "[ЛЕКЦИИ]"
                     )
-                    categories.forEach { cat ->
-                        Button(
-                            onClick = {
-                                val newMap = chosenCategories + (currentEntry to cat)
-                                chosenCategories = newMap
-                                if (currentIndex + 1 < entries.size) {
-                                    pendingIndex = currentIndex + 1
-                                } else {
-                                    // Все записи разложены — сохраняем
-                                    onSaveWithCategories(pendingFullText, newMap)
-                                    showCategoryPicker = false
-                                    onDismiss()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(36.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accent,
-                                contentColor = colors.background
-                            ),
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+
+                    categories.chunked(2).forEach { rowCats ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(cat, color = colors.background, fontSize = 12.sp)
+                            rowCats.forEach { cat ->
+                                Button(
+                                    onClick = {
+                                        val newMap = chosenCategories + (currentEntry to cat)
+                                        chosenCategories = newMap
+                                        if (currentIndex + 1 < entries.size) {
+                                            pendingIndex = currentIndex + 1
+                                        } else {
+                                            onSaveWithCategories(pendingFullText, newMap)
+                                            showCategoryPicker = false
+                                            onDismiss()
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(38.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.accent.copy(alpha = 0.85f),
+                                        contentColor = colors.background
+                                    ),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                ) {
+                                    Text(
+                                        cat,
+                                        color = colors.background,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                            // Если нечётное количество — добавляем пустое место
+                            if (rowCats.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -9102,14 +9134,18 @@ private fun MemoryEditorDialog(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showCategoryPicker = false }) {
-                    Text("Отмена", color = colors.accent)
+                    Text(
+                        "Отмена",
+                        color = colors.accent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             },
             containerColor = colors.surfaceGray
         )
     }
 }
-
 @Composable
 private fun BrainEditorDialog(
     initialText: String,
