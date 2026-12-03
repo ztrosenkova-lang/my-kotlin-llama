@@ -9414,6 +9414,7 @@ private fun BibliotekaDialog(
     var currentSegmentIndex by remember { mutableStateOf(-1) }
     var englishSegmentPlaying by remember { mutableStateOf(false) }
     var lastSpokenIndex by remember { mutableStateOf(-1) }
+    var pendingSpeak by remember { mutableStateOf(false) }
     var isReading by remember { mutableStateOf(false) }
     var isPaused by remember { mutableStateOf(false) }
     var fontSizeSp by remember { mutableStateOf(12) }
@@ -9474,6 +9475,7 @@ private fun BibliotekaDialog(
                 if (!isSpeaking && !englishSegmentPlaying && lastSpokenIndex != currentSegmentIndex) {
                     lastSpokenIndex = currentSegmentIndex
                     englishSegmentPlaying = true
+                    pendingSpeak = true
                     viewModel.speakText(text)
                 }
             } else if (mediaPlayer == null) {
@@ -9516,15 +9518,16 @@ private fun BibliotekaDialog(
         } else {
             if (!isSpeaking && !englishSegmentPlaying) {
                 englishSegmentPlaying = true
+                pendingSpeak = true
                 viewModel.speakText(text)
             }
         }
     }
 
-    LaunchedEffect(isSpeaking, englishSegmentPlaying, currentSegmentIndex) {
+    LaunchedEffect(isSpeaking, englishSegmentPlaying, currentSegmentIndex, pendingSpeak) {
+        if (pendingSpeak) return@LaunchedEffect
         if (englishSegmentPlaying && !isSpeaking && isReading && !isPaused && currentSegmentIndex >= 0) {
             // TTS доиграл (или не начинал) — двигаемся дальше.
-            // Если isSpeaking вообще не становился true — это ловит страховка ниже.
             englishSegmentPlaying = false
             lastSpokenIndex = -1
             if (currentSegmentIndex + 1 < segmentQueue.size) {
@@ -9535,6 +9538,12 @@ private fun BibliotekaDialog(
                 currentSegmentIndex = -1
                 segmentQueue = emptyList()
             }
+        }
+    }
+    // Сбрасываем pendingSpeak, когда TTS начал говорить
+    LaunchedEffect(isSpeaking, pendingSpeak) {
+        if (pendingSpeak && isSpeaking) {
+            pendingSpeak = false
         }
     }
 
@@ -9753,12 +9762,12 @@ private fun BibliotekaDialog(
                                         } else if (isReading && isPaused) {
                                             isPaused = false
                                             viewModel.setSpeaking(true)
-                                            mediaPlayer?.start()
                                     } else {
                                         isReading = true
                                         isPaused = false
                                         englishSegmentPlaying = false
                                         lastSpokenIndex = -1
+                                        pendingSpeak = false
                                         val startChunk = findChunkForSentence(
                                             currentSentenceIndex, bookChunks, bookSentences
                                         ).takeIf { it >= 0 } ?: 0
@@ -9939,6 +9948,7 @@ private fun BibliotekaDialog(
                                     currentSegmentIndex = -1
                                     segmentQueue = emptyList()
                                     englishSegmentPlaying = false
+                                    pendingSpeak = false
                                     mediaPlayer?.release()
                                     mediaPlayer = null
                                     prefetchedFiles.values.forEach { it.delete() }
