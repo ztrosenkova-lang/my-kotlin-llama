@@ -3422,6 +3422,14 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
                 if (!isTranslator) {
                        when {
+                lowerText.contains("отключить умный режим 2") -> {
+                    disableSmartMode2()
+                    return
+                }
+                lowerText.contains("умный режим 2") -> {
+                    enableSmartMode2()
+                    return
+                }
                 lowerText.contains(BRAIN_EDIT_COMMAND) -> {
                     showBrainEditor()
                     appendSystemMessage("🧠 Открыт редактор Brain.txt")
