@@ -808,6 +808,8 @@ ModelFormat.GEMMA -> {
             .replace(Regex("<\\|begin_of_text\\|>"), "")
             .replace(Regex("<\\|end_of_text\\|>"), "")
             .replace(Regex("<start_of_turn>.*?<end_of_turn>"), "")
+            .replace("<end_of_turn>", "")
+            .replace("<start_of_turn>", "")
             .replace(Regex("<bos>"), "")
             .replace(Regex("<eos>"), "")
             .replace(Regex("<\\|system\\|>"), "")
