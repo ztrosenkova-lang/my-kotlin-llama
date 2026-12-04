@@ -518,18 +518,18 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         appendSystemMessage("🧮 Режим калькулятора включён: запросы идут как обычно")
     }
 
-    fun enableSmartMode2() {
+    fun enableAvatarMode() {
         _isSmartMode.value = true
         avatarPromptEnabled = true
         prefs.edit().putBoolean(KEY_SMART_MODE, true).apply()
-        appendSystemMessage("🧠 Умный режим 2 включён: история чата + управление аватаром")
+        appendSystemMessage("🎭 Режим управления аватаром включён: история чата + управление аватаром")
     }
 
-    fun disableSmartMode2() {
+    fun disableAvatarMode() {
         avatarPromptEnabled = false
         _isSmartMode.value = false
         prefs.edit().putBoolean(KEY_SMART_MODE, false).apply()
-        appendSystemMessage("🧮 Умный режим 2 отключён")
+        appendSystemMessage("🎭 Режим управления аватаром отключён")
     }
 
     /**
@@ -3422,12 +3422,12 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
                 if (!isTranslator) {
                        when {
-                lowerText.contains("отключить умный режим 2") -> {
-                    disableSmartMode2()
+                lowerText.contains("отключить режим управления аватаром") -> {
+                    disableAvatarMode()
                     return
                 }
-                lowerText.contains("умный режим 2") -> {
-                    enableSmartMode2()
+                lowerText.contains("режим управления аватаром") -> {
+                    enableAvatarMode()
                     return
                 }
                 lowerText.contains(BRAIN_EDIT_COMMAND) -> {
