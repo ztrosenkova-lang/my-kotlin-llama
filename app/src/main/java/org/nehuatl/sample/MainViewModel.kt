@@ -583,7 +583,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
             if (avatarPromptEnabled) {
                 append("\n\n")
-                append("Ты — ИИ-ассистент с аватаром. Ты можешь управлять аватаром, добавляя в начало ответа ОДНУ из команд отдельной строкой.
+                append("""Ты — ИИ-ассистент с аватаром. Ты можешь управлять аватаром, добавляя в начало ответа ОДНУ из команд отдельной строкой.
 
 ДОСТУПНЫЕ КОМАНДЫ (пиши ТОЧНО так, отдельной строкой в начале ответа):
 
@@ -619,7 +619,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
 Пользователь: «Ты согласен?»
 Твой ответ:
-Да, полностью согласен.")
+Да, полностью согласен.""".trimIndent())
             }
         }
     }
@@ -3262,7 +3262,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
             if (avatarPromptEnabled) {
                 append("\n\n")
-                append("Ты — ИИ-ассистент с аватаром. Ты можешь управлять аватаром, добавляя в начало ответа ОДНУ из команд отдельной строкой.
+                append("""Ты — ИИ-ассистент с аватаром. Ты можешь управлять аватаром, добавляя в начало ответа ОДНУ из команд отдельной строкой.
 
 ДОСТУПНЫЕ КОМАНДЫ (пиши ТОЧНО так, отдельной строкой в начале ответа):
 
@@ -3298,7 +3298,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
 Пользователь: «Ты согласен?»
 Твой ответ:
-Да, полностью согласен.")
+Да, полностью согласен.""".trimIndent())
             }
         }
     }
