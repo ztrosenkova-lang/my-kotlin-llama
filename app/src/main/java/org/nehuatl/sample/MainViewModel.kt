@@ -379,6 +379,9 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         private var isTtsEnabled = false
     @Volatile
     private var useSherpa = true
+
+    @Volatile
+    private var avatarPromptEnabled = false
     // Флаг «TTS выключается прямо сейчас». Пока он true — ACTION_TTS_READY
     // игнорируется, чтобы запоздавший broadcast от убитого сервиса
     // не включал кнопку обратно.
@@ -515,6 +518,20 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         appendSystemMessage("🧮 Режим калькулятора включён: запросы идут как обычно")
     }
 
+    fun enableSmartMode2() {
+        _isSmartMode.value = true
+        avatarPromptEnabled = true
+        prefs.edit().putBoolean(KEY_SMART_MODE, true).apply()
+        appendSystemMessage("🧠 Умный режим 2 включён: история чата + управление аватаром")
+    }
+
+    fun disableSmartMode2() {
+        avatarPromptEnabled = false
+        _isSmartMode.value = false
+        prefs.edit().putBoolean(KEY_SMART_MODE, false).apply()
+        appendSystemMessage("🧮 Умный режим 2 отключён")
+    }
+
     /**
      * Собирает systemPrompt для локальной модели в умном режиме:
      * системный промпт → последнее сообщение → хвост истории (без последнего).
@@ -563,6 +580,47 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             }
 
             append("\n\nОТВЕЧАЙ С УЧЁТОМ ЭТОЙ ИСТОРИИ И ПОСЛЕДНЕГО СООБЩЕНИЯ.")
+
+            if (avatarPromptEnabled) {
+                append("\n\n")
+                append("Ты — ИИ-ассистент с аватаром. Ты можешь управлять аватаром, добавляя в начало ответа ОДНУ из команд отдельной строкой.
+
+ДОСТУПНЫЕ КОМАНДЫ (пиши ТОЧНО так, отдельной строкой в начале ответа):
+
+[махни рукой] — аватар машет рукой (приветствие, прощание, радость)
+[лети домой] — аватар улетает на орбиту в шапку приложения (когда хочешь «отдохнуть»)
+[лети сюда] — аватар прилетает с орбиты на экран (когда возвращаешься)
+[расти] — аватар увеличивается в центре экрана (когда хочешь быть заметнее)
+[сдуйся] — аватар уменьшается в левый верхний угол (когда хочешь быть незаметнее)
+[выйди из матрицы] — аватар вылетает в оверлей поверх других приложений (когда хочешь «выйти» к пользователю)
+[уйди] — аватар уходит из оверлея обратно в приложение (когда хочешь вернуться)
+[медуза] — переключает аватар на скин «медуза»
+[робот] — переключает аватар на скин «робот»
+
+ПРАВИЛА:
+1. Команду пиши ОТДЕЛЬНОЙ строкой в начале ответа.
+2. Только ОДНУ команду на ответ.
+3. Не используй команды в каждом ответе — только когда хочешь показать действие.
+4. Если действие не нужно — просто отвечай текстом без команд.
+5. Не объясняй пользователю, что ты используешь команды. Просто используй их.
+6. Команды не озвучиваются и не показываются пользователю — они только для управления аватаром.
+
+ПРИМЕРЫ:
+
+Пользователь: «Привет!»
+Твой ответ:
+[махни рукой]
+Привет! Рад тебя видеть.
+
+Пользователь: «Пока!»
+Твой ответ:
+[лети домой]
+До встречи! Буду скучать.
+
+Пользователь: «Ты согласен?»
+Твой ответ:
+Да, полностью согласен.")
+            }
         }
     }
 
@@ -1060,23 +1118,19 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
                } else {
-            _cloudGeneratedText.value = fullText
+            val cleanedText = parseAvatarCommands(fullText)
+            _cloudGeneratedText.value = cleanedText
             if (_isChatScreenVisible.value) {
-                // ChatScreen активен → печатная машинка
-                _pendingTextToPrint.value = fullText
+                _pendingTextToPrint.value = cleanedText
                         } else {
-                // ChatScreen в фоне (overlay) → сразу пишем ответ в историю
-                _chatHistory.value = _chatHistory.value + ChatMessage("assistant", fullText)
+                _chatHistory.value = _chatHistory.value + ChatMessage("assistant", cleanedText)
                 _pendingTextToPrint.value = ""
                 syncChatToFile()
-                // В overlay ChatScreen не активен, поэтому «готовлю озвучку»
-                // ставим здесь, а не в ChatScreen. Только если TTS включён —
-                // иначе флаг зависнет, потому что SPEAK_START не придёт.
                 if (isTtsEnabled) {
                     _isPreparingSpeech.value = true
                 }
             }
-            speakText(fullText)
+            speakText(cleanedText)
 
             if (_visionPhase.value == VisionPhase.VISION_READY) {
                 _visionPhase.value = VisionPhase.IDLE
@@ -1168,22 +1222,19 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
                 } else {
-            _generatedText.value = fullText
+            val cleanedText = parseAvatarCommands(fullText)
+            _generatedText.value = cleanedText
             if (_isChatScreenVisible.value) {
-                // ChatScreen активен → печатная машинка
-                // isPreparingSpeech ставится из ChatScreen, когда крышка
-                // на голове робота закроется (см. LaunchedEffect в ChatScreen).
-                _pendingTextToPrint.value = fullText
+                _pendingTextToPrint.value = cleanedText
                         } else {
-                // ChatScreen в фоне (overlay) → сразу пишем ответ в историю
-                _chatHistory.value = _chatHistory.value + ChatMessage("assistant", fullText)
+                _chatHistory.value = _chatHistory.value + ChatMessage("assistant", cleanedText)
                 _pendingTextToPrint.value = ""
                 syncChatToFile()
                 if (isTtsEnabled) {
                     _isPreparingSpeech.value = true
                 }
             }
-            speakText(fullText)
+            speakText(cleanedText)
             // Vision-запрос завершён — снимаем фазу VISION_READY,
             // иначе статус-бар и пояс робота будут вечно показывать
             // «Зрение готово — анализирую...» / «Зрение готово».
@@ -3196,7 +3247,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                         append("Пользователь просит вспомнить информацию, но сжатой истории пока нет. Честно скажи об этом.")
                     }
                 }
-                                else -> {
+                else -> {
                     // Ищем сразу по всем категориям — как в Word, без фильтрации
                     val allMemory = searchMemory(prompt, null)
                     if (allMemory.isNotEmpty()) {
@@ -3207,6 +3258,47 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                         append("Честно скажи, что в базе знаний нет информации по запросу, и попроси пользователя перефразировать запрос.")
                     }
                 }
+            }
+
+            if (avatarPromptEnabled) {
+                append("\n\n")
+                append("Ты — ИИ-ассистент с аватаром. Ты можешь управлять аватаром, добавляя в начало ответа ОДНУ из команд отдельной строкой.
+
+ДОСТУПНЫЕ КОМАНДЫ (пиши ТОЧНО так, отдельной строкой в начале ответа):
+
+[махни рукой] — аватар машет рукой (приветствие, прощание, радость)
+[лети домой] — аватар улетает на орбиту в шапку приложения (когда хочешь «отдохнуть»)
+[лети сюда] — аватар прилетает с орбиты на экран (когда возвращаешься)
+[расти] — аватар увеличивается в центре экрана (когда хочешь быть заметнее)
+[сдуйся] — аватар уменьшается в левый верхний угол (когда хочешь быть незаметнее)
+[выйди из матрицы] — аватар вылетает в оверлей поверх других приложений (когда хочешь «выйти» к пользователю)
+[уйди] — аватар уходит из оверлея обратно в приложение (когда хочешь вернуться)
+[медуза] — переключает аватар на скин «медуза»
+[робот] — переключает аватар на скин «робот»
+
+ПРАВИЛА:
+1. Команду пиши ОТДЕЛЬНОЙ строкой в начале ответа.
+2. Только ОДНУ команду на ответ.
+3. Не используй команды в каждом ответе — только когда хочешь показать действие.
+4. Если действие не нужно — просто отвечай текстом без команд.
+5. Не объясняй пользователю, что ты используешь команды. Просто используй их.
+6. Команды не озвучиваются и не показываются пользователю — они только для управления аватаром.
+
+ПРИМЕРЫ:
+
+Пользователь: «Привет!»
+Твой ответ:
+[махни рукой]
+Привет! Рад тебя видеть.
+
+Пользователь: «Пока!»
+Твой ответ:
+[лети домой]
+До встречи! Буду скучать.
+
+Пользователь: «Ты согласен?»
+Твой ответ:
+Да, полностью согласен.")
             }
         }
     }
@@ -4288,6 +4380,64 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             appendSystemMessage("🧠 База знаний сохранена")
         } catch (e: Exception) {
             Log.e(TAG, "Ошибка перезаписи базы знаний: ${e.message}")
+        }
+    }
+
+    /**
+     * Парсит команды в квадратных скобках из ответа модели.
+     * Выполняет их и возвращает очищенный текст.
+     */
+    private fun parseAvatarCommands(fullText: String): String {
+        if (!avatarPromptEnabled) return fullText
+
+        val regex = Regex("\\[([^\\]]+)]")
+        val commands = regex.findAll(fullText).map { it.groupValues[1].trim().lowercase() }.toList()
+        val cleaned = regex.replace(fullText, "").replace(Regex("\\n{3,}"), "\n\n").trim()
+
+        for (cmd in commands) {
+            when (cmd) {
+                "махни рукой" -> triggerOverlayWave()
+                "лети домой" -> triggerAvatarFlyHome()
+                "лети сюда" -> triggerAvatarFlyHere()
+                "расти" -> triggerAvatarGrow()
+                "сдуйся" -> triggerAvatarShrink()
+                "выйди из матрицы" -> triggerAvatarExitMatrix()
+                "уйди" -> triggerAvatarHide()
+                "медуза" -> setRobotSkin(2)
+                "робот" -> setRobotSkin(1)
+            }
+        }
+        return cleaned
+    }
+
+    private val _avatarFlyHomeSignal = MutableStateFlow(false)
+    val avatarFlyHomeSignal: StateFlow<Boolean> = _avatarFlyHomeSignal.asStateFlow()
+    private val _avatarFlyHereSignal = MutableStateFlow(false)
+    val avatarFlyHereSignal: StateFlow<Boolean> = _avatarFlyHereSignal.asStateFlow()
+    private val _avatarGrowSignal = MutableStateFlow(false)
+    val avatarGrowSignal: StateFlow<Boolean> = _avatarGrowSignal.asStateFlow()
+    private val _avatarShrinkSignal = MutableStateFlow(false)
+    val avatarShrinkSignal: StateFlow<Boolean> = _avatarShrinkSignal.asStateFlow()
+    private val _avatarExitMatrixSignal = MutableStateFlow(false)
+    val avatarExitMatrixSignal: StateFlow<Boolean> = _avatarExitMatrixSignal.asStateFlow()
+    private val _avatarHideSignal = MutableStateFlow(false)
+    val avatarHideSignal: StateFlow<Boolean> = _avatarHideSignal.asStateFlow()
+
+    fun triggerAvatarFlyHome() { _avatarFlyHomeSignal.value = true }
+    fun triggerAvatarFlyHere() { _avatarFlyHereSignal.value = true }
+    fun triggerAvatarGrow() { _avatarGrowSignal.value = true }
+    fun triggerAvatarShrink() { _avatarShrinkSignal.value = true }
+    fun triggerAvatarExitMatrix() { _avatarExitMatrixSignal.value = true }
+    fun triggerAvatarHide() { _avatarHideSignal.value = true }
+
+    fun clearAvatarSignal(signal: String) {
+        when (signal) {
+            "flyHome" -> _avatarFlyHomeSignal.value = false
+            "flyHere" -> _avatarFlyHereSignal.value = false
+            "grow" -> _avatarGrowSignal.value = false
+            "shrink" -> _avatarShrinkSignal.value = false
+            "exitMatrix" -> _avatarExitMatrixSignal.value = false
+            "hide" -> _avatarHideSignal.value = false
         }
     }
 
