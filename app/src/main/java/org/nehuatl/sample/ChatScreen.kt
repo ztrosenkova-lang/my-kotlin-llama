@@ -333,6 +333,13 @@ fun ChatScreen(
     val activeTranslationPrompt by viewModel.activeTranslationPrompt.collectAsStateWithLifecycle(initialValue = null)
     val showMessenger by viewModel.showMessenger.collectAsStateWithLifecycle(initialValue = false)
 
+    val avatarFlyHomeSignal by viewModel.avatarFlyHomeSignal.collectAsStateWithLifecycle(initialValue = false)
+    val avatarFlyHereSignal by viewModel.avatarFlyHereSignal.collectAsStateWithLifecycle(initialValue = false)
+    val avatarGrowSignal by viewModel.avatarGrowSignal.collectAsStateWithLifecycle(initialValue = false)
+    val avatarShrinkSignal by viewModel.avatarShrinkSignal.collectAsStateWithLifecycle(initialValue = false)
+    val avatarExitMatrixSignal by viewModel.avatarExitMatrixSignal.collectAsStateWithLifecycle(initialValue = false)
+    val avatarHideSignal by viewModel.avatarHideSignal.collectAsStateWithLifecycle(initialValue = false)
+
        // Единый Transition для всех цветов темы — плавная одновременная смена
     val themeTransition = updateTransition(
         targetState = isDarkTheme,
@@ -1126,6 +1133,55 @@ LaunchedEffect(isSpeaking) {
         // в блоке "Робот на экране" после завершения анимации
     }
     
+    LaunchedEffect(avatarFlyHomeSignal) {
+        if (avatarFlyHomeSignal) {
+            robotIsFlyingHome = true
+            robotIsFlyingHere = false
+            robotIsLanded = false
+            robotOnOrbit = false
+            viewModel.clearAvatarSignal("flyHome")
+        }
+    }
+    LaunchedEffect(avatarFlyHereSignal) {
+        if (avatarFlyHereSignal) {
+            robotIsFlyingHere = true
+            robotIsFlyingHome = false
+            robotOnOrbit = false
+            viewModel.clearAvatarSignal("flyHere")
+        }
+    }
+    LaunchedEffect(avatarGrowSignal) {
+        if (avatarGrowSignal) {
+            growBigSignal = true
+            viewModel.clearAvatarSignal("grow")
+        }
+    }
+    LaunchedEffect(avatarShrinkSignal) {
+        if (avatarShrinkSignal) {
+            shrinkSmallSignal = true
+            viewModel.clearAvatarSignal("shrink")
+        }
+    }
+    LaunchedEffect(avatarExitMatrixSignal) {
+        if (avatarExitMatrixSignal) {
+            if (!FloatingRobotService.isRunning) {
+                (context as? MainActivity)?.startFloatingWithPermissionCheck()
+            }
+            viewModel.clearAvatarSignal("exitMatrix")
+        }
+    }
+    LaunchedEffect(avatarHideSignal) {
+        if (avatarHideSignal) {
+            if (FloatingRobotService.isRunning) {
+                val stopIntent = Intent(context, FloatingRobotService::class.java).apply {
+                    action = FloatingRobotService.ACTION_STOP
+                }
+                context.startService(stopIntent)
+            }
+            viewModel.clearAvatarSignal("hide")
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
