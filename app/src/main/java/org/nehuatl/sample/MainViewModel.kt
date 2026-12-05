@@ -4494,7 +4494,20 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     fun triggerAvatarGrow() { _avatarGrowSignal.value = true }
     fun triggerAvatarShrink() { _avatarShrinkSignal.value = true }
     fun triggerAvatarExitMatrix() { _avatarExitMatrixSignal.value = true }
-    fun triggerAvatarHide() { _avatarHideSignal.value = true }
+    fun triggerAvatarHide() {
+        _avatarHideSignal.value = true
+        // Из overlay сигнал в ChatScreen не доходит — шлём ACTION_STOP напрямую
+        try {
+            val ctx = getApplication<Application>()
+            val stopIntent = Intent(ctx, FloatingRobotService::class.java).apply {
+                action = FloatingRobotService.ACTION_STOP
+            }
+            ctx.startService(stopIntent)
+            Log.d(TAG, "triggerAvatarHide: ACTION_STOP отправлен в FloatingRobotService")
+        } catch (e: Exception) {
+            Log.w(TAG, "triggerAvatarHide: не удалось остановить сервис: ${e.message}")
+        }
+    }
 
     fun clearAvatarSignal(signal: String) {
         when (signal) {
