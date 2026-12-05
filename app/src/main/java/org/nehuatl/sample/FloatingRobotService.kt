@@ -126,6 +126,8 @@ class FloatingRobotService : LifecycleService() {
                         "махни рукой" -> vm.triggerOverlayWave()
                         "медуза" -> vm.setRobotSkin(2)
                         "робот" -> vm.setRobotSkin(1)
+                        "расти", "рости" -> vm.triggerAvatarGrow()
+                        "сдуйся", "сдуйсь" -> vm.triggerAvatarShrink()
                         "уйди" -> {
                             val stopIntent = Intent(this@FloatingRobotService, FloatingRobotService::class.java).apply {
                                 action = ACTION_STOP
@@ -163,6 +165,24 @@ class FloatingRobotService : LifecycleService() {
                 if (isJumping) {
                     jumpActive = true
                     jumpElapsedMs = 0L
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+            MainViewModel.instance?.avatarGrowSignal?.collect { grow ->
+                if (grow) {
+                    animateOverlayScale(target = 3.0f)
+                    MainViewModel.instance?.clearAvatarSignal("grow")
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+            MainViewModel.instance?.avatarShrinkSignal?.collect { shrink ->
+                if (shrink) {
+                    animateOverlayScale(target = 0.5f)
+                    MainViewModel.instance?.clearAvatarSignal("shrink")
                 }
             }
         }
@@ -691,6 +711,8 @@ class FloatingRobotService : LifecycleService() {
                                                 "махни рукой" -> innerVm.triggerOverlayWave()
                                                 "медуза" -> innerVm.setRobotSkin(2)
                                                 "робот" -> innerVm.setRobotSkin(1)
+                                                "расти", "рости" -> innerVm.triggerAvatarGrow()
+                                                "сдуйся", "сдуйсь" -> innerVm.triggerAvatarShrink()
                                                 "уйди" -> {
                                                     val stopIntent = Intent(this@FloatingRobotService, FloatingRobotService::class.java).apply {
                                                         action = ACTION_STOP
@@ -739,7 +761,28 @@ class FloatingRobotService : LifecycleService() {
         Log.e(TAG, "Failed to add robot overlay: ${e.message}", e)
     }
 }
-        private fun removeRobotOverlay() {
+    /**
+     * Плавно меняет overlayRobotScale от текущего до target.
+     * Обновляет overlayRobotScale и, если возможно, окно робота.
+     */
+    private fun animateOverlayScale(target: Float) {
+        lifecycleScope.launch {
+            val vm = MainViewModel.instance ?: return@launch
+            val start = vm.overlayRobotScale.value
+            val end = target.coerceIn(0.5f, 3.0f)
+            val steps = 20
+            val delta = (end - start) / steps
+            var current = start
+            repeat(steps) {
+                current += delta
+                vm.setOverlayRobotScale(current.coerceIn(0.5f, 3.0f))
+                delay(16)
+            }
+            vm.setOverlayRobotScale(end)
+        }
+    }
+
+    private fun removeRobotOverlay() {
         robotView?.let {
             try {
                 windowManager.removeView(it)
