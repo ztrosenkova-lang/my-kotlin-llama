@@ -408,8 +408,9 @@ class FloatingRobotService : LifecycleService() {
         }
     }
 
-    val widthPx = (340 * resources.displayMetrics.density).toInt()
-    val heightPx = (380 * resources.displayMetrics.density).toInt()
+    val initialScale = MainViewModel.instance?.overlayRobotScale?.value ?: 1f
+    val widthPx = (340 * resources.displayMetrics.density * initialScale).toInt()
+    val heightPx = (380 * resources.displayMetrics.density * initialScale).toInt()
 
     val params = WindowManager.LayoutParams(
         widthPx,
@@ -763,22 +764,44 @@ class FloatingRobotService : LifecycleService() {
 }
     /**
      * Плавно меняет overlayRobotScale от текущего до target.
-     * Обновляет overlayRobotScale и, если возможно, окно робота.
+     * Обновляет overlayRobotScale И размер окна overlay (params.width/height),
+     * сохраняя центр окна на месте.
      */
     private fun animateOverlayScale(target: Float) {
         lifecycleScope.launch {
             val vm = MainViewModel.instance ?: return@launch
+            val view = robotView ?: return@launch
+            val params = view.layoutParams as? WindowManager.LayoutParams ?: return@launch
             val start = vm.overlayRobotScale.value
             val end = target.coerceIn(0.5f, 3.0f)
             val steps = 20
             val delta = (end - start) / steps
             var current = start
+            val density = resources.displayMetrics.density
             repeat(steps) {
                 current += delta
-                vm.setOverlayRobotScale(current.coerceIn(0.5f, 3.0f))
+                val newScale = current.coerceIn(0.5f, 3.0f)
+                vm.setOverlayRobotScale(newScale)
+
+                val newW = (340 * density * newScale).toInt()
+                val newH = (380 * density * newScale).toInt()
+                val oldW = params.width
+                val oldH = params.height
+                val deltaX = (newW - oldW) / 2
+                val deltaY = (newH - oldH) / 2
+
+                params.x -= deltaX
+                params.y -= deltaY
+                params.width = newW
+                params.height = newH
+
+                try {
+                    windowManager.updateViewLayout(view, params)
+                } catch (e: Exception) {
+                    Log.w(TAG, "animateOverlayScale: ${e.message}")
+                }
                 delay(16)
             }
-            vm.setOverlayRobotScale(end)
         }
     }
 
