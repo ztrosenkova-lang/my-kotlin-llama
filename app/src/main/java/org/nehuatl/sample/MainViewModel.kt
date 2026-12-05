@@ -110,6 +110,46 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         private const val CHAT_LOOKUP_COMMAND = "посмотри в чате"
         private const val BRAIN_EDIT_COMMAND = "редактировать мозг"
 
+        private val AVATAR_PROMPT = """
+Ты — ИИ-ассистент с аватаром. Ты можешь управлять аватаром, добавляя в начало ответа ОДНУ из команд отдельной строкой.
+
+ДОСТУПНЫЕ КОМАНДЫ (пиши ТОЧНО так, отдельной строкой в начале ответа):
+
+[махни рукой] — аватар машет рукой (приветствие, прощание, радость)
+[лети домой] — аватар улетает на орбиту в шапку приложения (когда хочешь «отдохнуть»)
+[лети сюда] — аватар прилетает с орбиты на экран (когда возвращаешься)
+[расти] — аватар увеличивается в центре экрана (когда хочешь быть заметнее)
+[сдуйся] — аватар уменьшается в левый верхний угол (когда хочешь быть незаметнее)
+[выйди из матрицы] — аватар вылетает в оверлей поверх других приложений (когда хочешь «выйти» к пользователю)
+[уйди] — аватар уходит из оверлея обратно в приложение (когда хочешь вернуться)
+[медуза] — переключает аватар на скин «медуза»
+[робот] — переключает аватар на скин «робот»
+
+ПРАВИЛА:
+1. Команду пиши ОТДЕЛЬНОЙ строкой в начале ответа.
+2. Только ОДНУ команду на ответ.
+3. Не используй команды в каждом ответе — только когда хочешь показать действие.
+4. Если действие не нужно — просто отвечай текстом без команд.
+5. Не объясняй пользователю, что ты используешь команды. Просто используй их.
+6. Команды не озвучиваются и не показываются пользователю — они только для управления аватаром.
+
+ПРИМЕРЫ:
+
+Пользователь: «Привет!»
+Твой ответ:
+[махни рукой]
+Привет! Рад тебя видеть.
+
+Пользователь: «Пока!»
+Твой ответ:
+[лети домой]
+До встречи! Буду скучать.
+
+Пользователь: «Ты согласен?»
+Твой ответ:
+Да, полностью согласен.
+        """.trimIndent()
+        
         private const val AUTO_BRAIN_COMPRESSION_THRESHOLD = 10
 
         private const val SECRET_PHRASE_HASH = "af5f2b759f2adf6f46fdd7b1441ed77086f833dcb5f74d9a5ea6930aa8634505"
@@ -3596,7 +3636,12 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         val fullSystemPrompt = if (isSearchCommand) {
             buildSystemPrompt("search", prompt)
         } else {
-            currentDateContext() + _systemPrompt.value
+            val base = currentDateContext() + _systemPrompt.value
+            if (avatarPromptEnabled) {
+                base + "\n\n" + AVATAR_PROMPT
+            } else {
+                base
+            }
         }
 
         val cloudHistory = _chatHistory.value
@@ -3799,7 +3844,12 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         val fullSystemPrompt = if (isSearchCommand) {
             buildSystemPrompt("search", effectivePrompt)
         } else {
-            currentDateContext() + _systemPrompt.value
+            val base = currentDateContext() + _systemPrompt.value
+            if (avatarPromptEnabled) {
+                base + "\n\n" + AVATAR_PROMPT
+            } else {
+                base
+            }
         }
 
         // Умный режим: история без последнего сообщения (оно идёт как prompt)
@@ -4398,9 +4448,17 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     private fun parseAvatarCommands(fullText: String): String {
         if (!avatarPromptEnabled) return fullText
 
-        val regex = Regex("\\[([^\\]]+)]")
-        val commands = regex.findAll(fullText).map { it.groupValues[1].trim().lowercase() }.toList()
-        val cleaned = regex.replace(fullText, "").replace(Regex("\\n{3,}"), "\n\n").trim()
+        // Убираем блоки размышлений
+        var text = fullText
+            .replace(Regex("<think>[\\s\\S]*?</think>", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("<thinking>[\\s\\S]*?</thinking>", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("<reasoning>[\\s\\S]*?</reasoning>", RegexOption.IGNORE_CASE), "")
+            .trim()
+
+        // Парсим команды в квадратных скобках (устойчиво к регистру и пробелам)
+        val regex = Regex("\\[\\s*([^\\]]+?)\\s*]")
+        val commands = regex.findAll(text).map { it.groupValues[1].trim().lowercase() }.toList()
+        text = regex.replace(text, "").replace(Regex("\\n{3,}"), "\n\n").trim()
 
         for (cmd in commands) {
             when (cmd) {
@@ -4415,7 +4473,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 "робот" -> setRobotSkin(1)
             }
         }
-        return cleaned
+        return text
     }
 
     private val _avatarFlyHomeSignal = MutableStateFlow(false)
