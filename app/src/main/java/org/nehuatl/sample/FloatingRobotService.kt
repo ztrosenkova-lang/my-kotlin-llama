@@ -172,7 +172,7 @@ class FloatingRobotService : LifecycleService() {
         lifecycleScope.launch {
             MainViewModel.instance?.avatarGrowSignal?.collect { grow ->
                 if (grow) {
-                    animateOverlayScale(target = 3.0f)
+                    animateOverlayScale(target = 3.0f, moveToCenter = true)
                     MainViewModel.instance?.clearAvatarSignal("grow")
                 }
             }
@@ -181,7 +181,7 @@ class FloatingRobotService : LifecycleService() {
         lifecycleScope.launch {
             MainViewModel.instance?.avatarShrinkSignal?.collect { shrink ->
                 if (shrink) {
-                    animateOverlayScale(target = 0.5f)
+                    animateOverlayScale(target = 0.5f, moveToCenter = false)
                     MainViewModel.instance?.clearAvatarSignal("shrink")
                 }
             }
@@ -763,15 +763,49 @@ class FloatingRobotService : LifecycleService() {
     }
 }
     /**
-     * Плавно меняет overlayRobotScale от текущего до target.
-     * Обновляет overlayRobotScale И размер окна overlay (params.width/height),
-     * сохраняя центр окна на месте.
+     * Плавно меняет overlayRobotScale от текущего до target за 4 секунды.
+     * Обновляет overlayRobotScale И размер окна overlay.
+     * Если moveToCenter = true — сохраняет текущую позицию в MainViewModel,
+     * и плавно двигает окно к центру экрана (вместе с увеличением).
+     * Если moveToCenter = false — двигает к сохранённой позиции
+     * (или к центру, если сохранённой нет).
      */
-    private fun animateOverlayScale(target: Float) {
+    private fun animateOverlayScale(target: Float, moveToCenter: Boolean) {
         lifecycleScope.launch {
             val vm = MainViewModel.instance ?: return@launch
             val view = robotView ?: return@launch
             val params = view.layoutParams as? WindowManager.LayoutParams ?: return@launch
+
+            val density = resources.displayMetrics.density
+            val screenW = resources.displayMetrics.widthPixels
+            val screenH = resources.displayMetrics.heightPixels
+
+            // Целевой центр окна
+            val targetCenterX: Int
+            val targetCenterY: Int
+            if (moveToCenter) {
+                // Сохраняем текущую позицию перед расти
+                vm.saveOverlayPosition(params.x, params.y)
+                targetCenterX = screenW / 2
+                targetCenterY = screenH / 2
+            } else {
+                if (vm.hasSavedOverlayPosition()) {
+                    // Восстанавливаем позицию. Сохранён x/y — это левый верхний угол окна
+                    // ПРИ СТАРОМ размере. Пересчитаем центр из сохранённых x/y и старого размера.
+                    // Но старый размер неизвестен — используем текущий (уменьшенный) размер.
+                    // Проще: считаем сохранённые x/y центром робота в момент сохранения,
+                    // но это не так. Тогда: сохранённые x/y — левый верх окна.
+                    // Восстановим левый верх = сохранённые x/y. А центр = x + w/2.
+                    val savedX = vm.getSavedOverlayX()
+                    val savedY = vm.getSavedOverlayY()
+                    targetCenterX = savedX + params.width / 2
+                    targetCenterY = savedY + params.height / 2
+                } else {
+                    targetCenterX = screenW / 2
+                    targetCenterY = screenH / 2
+                }
+            }
+
             val start = vm.overlayRobotScale.value
             val end = target.coerceIn(0.5f, 3.0f)
             val totalDurationMs = 4000L
@@ -779,7 +813,10 @@ class FloatingRobotService : LifecycleService() {
             val steps = (totalDurationMs / frameMs).toInt().coerceAtLeast(1)
             val delta = (end - start) / steps
             var current = start
-            val density = resources.displayMetrics.density
+
+            val startCenterX = params.x + params.width / 2
+            val startCenterY = params.y + params.height / 2
+
             repeat(steps) {
                 current += delta
                 val newScale = current.coerceIn(0.5f, 3.0f)
@@ -787,15 +824,20 @@ class FloatingRobotService : LifecycleService() {
 
                 val newW = (340 * density * newScale).toInt()
                 val newH = (380 * density * newScale).toInt()
-                val oldW = params.width
-                val oldH = params.height
-                val deltaX = (newW - oldW) / 2
-                val deltaY = (newH - oldH) / 2
-
-                params.x -= deltaX
-                params.y -= deltaY
                 params.width = newW
                 params.height = newH
+
+                // Интерполируем центр окна от startCenter к targetCenter
+                val t = (it + 1).toFloat() / steps
+                val cx = (startCenterX + (targetCenterX - startCenterX) * t).toInt()
+                val cy = (startCenterY + (targetCenterY - startCenterY) * t).toInt()
+
+                params.x = cx - newW / 2
+                params.y = cy - newH / 2
+
+                // Ограничиваем, чтобы окно не ушло слишком далеко за экран
+                params.x = params.x.coerceIn(-newW / 2, screenW - newW / 2)
+                params.y = params.y.coerceIn(-newH / 2, screenH - newH / 2)
 
                 try {
                     windowManager.updateViewLayout(view, params)
@@ -804,6 +846,10 @@ class FloatingRobotService : LifecycleService() {
                 }
                 delay(frameMs)
             }
+
+            // Синхронизируем baseline, чтобы bob/sway не дёрнули окно
+            baselineX = params.x
+            baselineY = params.y
         }
     }
 
