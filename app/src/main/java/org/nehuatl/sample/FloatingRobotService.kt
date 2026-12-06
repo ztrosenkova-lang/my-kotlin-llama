@@ -172,7 +172,7 @@ class FloatingRobotService : LifecycleService() {
         lifecycleScope.launch {
             MainViewModel.instance?.avatarGrowSignal?.collect { grow ->
                 if (grow) {
-                    animateOverlayScale(target = 3.0f, moveToCenter = true)
+                    animateOverlayScale(target = 2.5f, moveToCenter = true)
                     MainViewModel.instance?.clearAvatarSignal("grow")
                 }
             }
@@ -482,7 +482,7 @@ class FloatingRobotService : LifecycleService() {
                         val dist = pinchDistance(event)
                         if (dist > 0f && pinchBaseDistance > 0f) {
                                                         val ratio = dist / pinchBaseDistance
-                            val newScale = (pinchBaseScale * ratio).coerceIn(0.5f, 3.0f)
+                            val newScale = (pinchBaseScale * ratio).coerceIn(0.5f, 2.5f)
 
                             // Запоминаем старые размеры и позицию до изменения.
                             val oldW = params.width
@@ -775,7 +775,7 @@ class FloatingRobotService : LifecycleService() {
 
             val density = resources.displayMetrics.density
             val start = vm.overlayRobotScale.value
-            val end = target.coerceIn(0.5f, 3.0f)
+            val end = target.coerceIn(0.5f, 2.5f)
             val totalDurationMs = 4000L
             val frameMs = 16L
             val steps = (totalDurationMs / frameMs).toInt().coerceAtLeast(1)
@@ -784,7 +784,7 @@ class FloatingRobotService : LifecycleService() {
 
             repeat(steps) {
                 current += delta
-                val newScale = current.coerceIn(0.5f, 3.0f)
+                val newScale = current.coerceIn(0.5f, 2.5f)
                 vm.setOverlayRobotScale(newScale)
 
                 val newW = (340 * density * newScale).toInt()
