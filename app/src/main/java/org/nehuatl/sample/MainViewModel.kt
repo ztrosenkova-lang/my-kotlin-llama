@@ -494,7 +494,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     }
 
     fun setOverlayRobotScale(scale: Float) {
-        val coerced = scale.coerceIn(0.5f, 3.0f)
+        val coerced = scale.coerceIn(0.5f, 2.5f)
         if (_overlayRobotScale.value != coerced) {
             _overlayRobotScale.value = coerced
             prefs.edit().putFloat("overlay_robot_scale", coerced).apply()
@@ -3856,30 +3856,38 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                     effectivePrompt.contains(CHAT_LOOKUP_COMMAND, ignoreCase = true)
         }
 
-        val fullSystemPrompt = if (isSearchCommand) {
-            buildSystemPrompt("search", effectivePrompt)
+        val fullSystemPrompt: String
+        val historyForPredict: List<Pair<String, String>>
+
+        if (imagePath != null) {
+            // Анализ картинки: только чистый промпт зрения.
+            // Без даты, без истории чата, без промпта аватара — иначе модель путается.
+            fullSystemPrompt = ""
+            historyForPredict = emptyList()
         } else {
-            val base = currentDateContext() + _systemPrompt.value
-            if (avatarPromptEnabled) {
-                base + "\n\n" + AVATAR_PROMPT
+            fullSystemPrompt = if (isSearchCommand) {
+                buildSystemPrompt("search", effectivePrompt)
             } else {
-                base
+                val base = currentDateContext() + _systemPrompt.value
+                if (avatarPromptEnabled) {
+                    base + "\n\n" + AVATAR_PROMPT
+                } else {
+                    base
+                }
+            }
+
+            historyForPredict = if (_isSmartMode.value) {
+                val h = _chatHistory.value
+                val withoutLast = if (h.isNotEmpty() && h.last().role == "user" && h.last().text == effectivePrompt) {
+                    h.dropLast(1)
+                } else {
+                    h
+                }
+                withoutLast.map { it.role to it.text }
+            } else {
+                emptyList()
             }
         }
-
-        // Умный режим: история без последнего сообщения (оно идёт как prompt)
-        // Режим калькулятора: пустая история, только текущий prompt
-        val historyForPredict: List<Pair<String, String>> = if (_isSmartMode.value) {
-    val h = _chatHistory.value
-    val withoutLast = if (h.isNotEmpty() && h.last().role == "user" && h.last().text == effectivePrompt) {
-        h.dropLast(1)
-    } else {
-        h
-    }
-    withoutLast.map { it.role to it.text }
-} else {
-    emptyList()
-}
 
                 _generatedText.value = ""
         _state.value = GenerationState.Generating(prompt = effectivePrompt, tokensGenerated = 0)
