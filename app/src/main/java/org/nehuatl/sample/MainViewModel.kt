@@ -493,13 +493,28 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         _overlayGravityRotation.value = angle
     }
 
-        fun setOverlayRobotScale(scale: Float) {
+    fun setOverlayRobotScale(scale: Float) {
         val coerced = scale.coerceIn(0.5f, 3.0f)
         if (_overlayRobotScale.value != coerced) {
             _overlayRobotScale.value = coerced
             prefs.edit().putFloat("overlay_robot_scale", coerced).apply()
         }
     }
+
+    @Volatile private var savedOverlayX: Int = Int.MIN_VALUE
+    @Volatile private var savedOverlayY: Int = Int.MIN_VALUE
+
+    fun saveOverlayPosition(x: Int, y: Int) {
+        savedOverlayX = x
+        savedOverlayY = y
+        Log.d(TAG, "saveOverlayPosition: x=$x, y=$y")
+    }
+
+    fun hasSavedOverlayPosition(): Boolean =
+        savedOverlayX != Int.MIN_VALUE && savedOverlayY != Int.MIN_VALUE
+
+    fun getSavedOverlayX(): Int = savedOverlayX
+    fun getSavedOverlayY(): Int = savedOverlayY
     // ========== УМНЫЙ РЕЖИМ ==========
     // При включении в каждый запрос к локальной модели добавляется
     // последнее сообщение пользователя + хвост истории чата (до 8000 символов).
