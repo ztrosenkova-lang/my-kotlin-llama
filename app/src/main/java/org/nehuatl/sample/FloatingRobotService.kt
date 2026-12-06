@@ -774,7 +774,9 @@ class FloatingRobotService : LifecycleService() {
             val params = view.layoutParams as? WindowManager.LayoutParams ?: return@launch
             val start = vm.overlayRobotScale.value
             val end = target.coerceIn(0.5f, 3.0f)
-            val steps = 20
+            val totalDurationMs = 4000L
+            val frameMs = 16L
+            val steps = (totalDurationMs / frameMs).toInt().coerceAtLeast(1)
             val delta = (end - start) / steps
             var current = start
             val density = resources.displayMetrics.density
@@ -800,7 +802,7 @@ class FloatingRobotService : LifecycleService() {
                 } catch (e: Exception) {
                     Log.w(TAG, "animateOverlayScale: ${e.message}")
                 }
-                delay(16)
+                delay(frameMs)
             }
         }
     }
