@@ -1266,7 +1266,6 @@ LaunchedEffect(isSpeaking) {
                     onMaxTokensChange = { viewModel.updateMaxTokens(it) },
                     contextSize = contextSize,
                     onContextSizeChange = { viewModel.updateContextSize(it) },
-                    onModelChangeClick = { showModelDialog = true },
                     onSave = {
                         viewModel.updateTemperature(tempTemperature)
                         showSettings = false
@@ -8409,7 +8408,6 @@ private fun SettingsPanel(
     onMaxTokensChange: (Int) -> Unit,
     contextSize: Int,
     onContextSizeChange: (Int) -> Unit,
-    onModelChangeClick: () -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
     colors: AppColors
