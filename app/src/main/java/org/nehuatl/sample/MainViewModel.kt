@@ -1226,8 +1226,11 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
                } else {
-            val cleanedText = parseAvatarCommands(fullText)
+            val (cleanedText, systemMessages) = parseAvatarCommands(fullText)
             _cloudGeneratedText.value = cleanedText
+            for (sysMsg in systemMessages) {
+                appendSystemMessage(sysMsg)
+            }
             if (_isChatScreenVisible.value) {
                 _pendingTextToPrint.value = cleanedText
                         } else {
@@ -1330,8 +1333,11 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
                 } else {
-            val cleanedText = parseAvatarCommands(fullText)
+            val (cleanedText, systemMessages) = parseAvatarCommands(fullText)
             _generatedText.value = cleanedText
+            for (sysMsg in systemMessages) {
+                appendSystemMessage(sysMsg)
+            }
             if (_isChatScreenVisible.value) {
                 _pendingTextToPrint.value = cleanedText
                         } else {
@@ -4521,8 +4527,8 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
      * Парсит команды в квадратных скобках из ответа модели.
      * Выполняет их и возвращает очищенный текст.
      */
-    private fun parseAvatarCommands(fullText: String): String {
-        if (!avatarPromptEnabled) return fullText
+    private fun parseAvatarCommands(fullText: String): Pair<String, List<String>> {
+        if (!avatarPromptEnabled) return fullText to emptyList()
 
         // Убираем блоки размышлений
         var text = fullText
@@ -4536,20 +4542,49 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         val commands = regex.findAll(text).map { it.groupValues[1].trim().lowercase() }.toList()
         text = regex.replace(text, "").replace(Regex("\\n{3,}"), "\n\n").trim()
 
+        val systemMessages = mutableListOf<String>()
+
         for (cmd in commands) {
             when (cmd) {
-                "махни рукой" -> triggerOverlayWave()
-                "лети домой" -> triggerAvatarFlyHome()
-                "лети сюда" -> triggerAvatarFlyHere()
-                "расти" -> triggerAvatarGrow()
-                "сдуйся" -> triggerAvatarShrink()
-                "выйди из матрицы" -> triggerAvatarExitMatrix()
-                "уйди" -> triggerAvatarHide()
-                "медуза" -> setRobotSkin(2)
-                "робот" -> setRobotSkin(1)
+                "махни рукой" -> {
+                    triggerOverlayWave()
+                    systemMessages.add("🎭 Аватар поприветствовал пользователя")
+                }
+                "лети домой" -> {
+                    triggerAvatarFlyHome()
+                    systemMessages.add("🎭 Аватар улетел на орбиту к себе домой")
+                }
+                "лети сюда" -> {
+                    triggerAvatarFlyHere()
+                    systemMessages.add("🎭 Аватар вернулся в приложение с орбиты,где он живет")
+                }
+                "расти" -> {
+                    triggerAvatarGrow()
+                    systemMessages.add("🎭 Аватар увеличился и стал заметнее")
+                }
+                "сдуйся" -> {
+                    triggerAvatarShrink()
+                    systemMessages.add("🎭 Аватар уменьшился и не мешает")
+                }
+                "выйди из матрицы" -> {
+                    triggerAvatarExitMatrix()
+                    systemMessages.add("🎭 Аватар вышел на экран телефона из приложения")
+                }
+                "уйди" -> {
+                    triggerAvatarHide()
+                    systemMessages.add("🎭 Аватар ушел с экрана телефона и вернулся в приложение")
+                }
+                "медуза" -> {
+                    setRobotSkin(2)
+                    systemMessages.add("🎭 Аватар сменил скин на «медуза»")
+                }
+                "робот" -> {
+                    setRobotSkin(1)
+                    systemMessages.add("🎭 Аватар сменил скин на «робот»")
+                }
             }
         }
-        return text
+        return text to systemMessages
     }
 
     private val _avatarFlyHomeSignal = MutableStateFlow(false)
