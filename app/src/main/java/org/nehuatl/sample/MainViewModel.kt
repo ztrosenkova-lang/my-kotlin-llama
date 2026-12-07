@@ -1261,7 +1261,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                             _state.value = currentState.copy(tokensGenerated = event.tokenCount)
                         }
                     }
-                                                                                                                                                          is LlamaHelper.LLMEvent.Done -> {
+                   is LlamaHelper.LLMEvent.Done -> {
     _state.value = GenerationState.Completed(event.tokenCount, event.duration)
     val fullText = event.fullText
     if (fullText.isNotEmpty()) {
