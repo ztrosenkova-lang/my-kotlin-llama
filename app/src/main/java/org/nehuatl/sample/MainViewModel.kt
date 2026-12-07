@@ -687,6 +687,9 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     private val _overlayWaveSignal = MutableStateFlow(false)
     val overlayWaveSignal: StateFlow<Boolean> = _overlayWaveSignal.asStateFlow()
 
+    private val _overlayWaveCounter = MutableStateFlow(0)
+    val overlayWaveCounter: StateFlow<Int> = _overlayWaveCounter.asStateFlow()
+
     // Сигнал наклона головы робота 2 при одиночном тапе
     private val _overlayHeadTilt = MutableStateFlow(0f)
     val overlayHeadTilt: StateFlow<Float> = _overlayHeadTilt.asStateFlow()
@@ -761,6 +764,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     fun triggerOverlayWave() {
         overlayWaveResetJob?.cancel()
         _overlayWaveSignal.value = true
+        _overlayWaveCounter.value = _overlayWaveCounter.value + 1
         overlayWaveResetJob = scope.launch {
             delay(2500)
             _overlayWaveSignal.value = false
