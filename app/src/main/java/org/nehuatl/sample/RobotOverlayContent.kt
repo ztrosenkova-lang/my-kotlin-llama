@@ -23,6 +23,7 @@ fun RobotOverlayContent(
     val cloudState by viewModel.cloudState.collectAsStateWithLifecycle()
     val isModelLoaded by viewModel.isModelLoaded.collectAsStateWithLifecycle()
     val waveSignal by viewModel.overlayWaveSignal.collectAsStateWithLifecycle(initialValue = false)
+    val waveCounter by viewModel.overlayWaveCounter.collectAsStateWithLifecycle(initialValue = 0)
     val isSmartMode by viewModel.isSmartMode.collectAsStateWithLifecycle(initialValue = false)
     val robotSkin by viewModel.robotSkin.collectAsStateWithLifecycle(initialValue = 1)
     val robotGreetingSignal by viewModel.robotGreetingSignal.collectAsStateWithLifecycle(initialValue = false)
@@ -52,6 +53,15 @@ fun RobotOverlayContent(
     val isNotificationGlow = hasUnreadMessages && isIdle && !isCompressing && 
                              visionPhase == VisionPhase.IDLE && !isPreparingSpeech && 
                              !overlayListening
+
+    var localWave by remember { mutableStateOf(false) }
+    LaunchedEffect(waveCounter) {
+        if (waveCounter > 0) {
+            localWave = true
+            delay(2500)
+            localWave = false
+        }
+    }
                    Box(
         modifier = Modifier
             .width(290.dp * overlayRobotScale * 0.85f)
@@ -70,7 +80,7 @@ fun RobotOverlayContent(
             isIdle = isIdle,
             isListening = overlayListening,
             isNotificationGlow = isNotificationGlow,
-            shouldWave = waveSignal || robotGreetingSignal,
+            shouldWave = localWave || robotGreetingSignal,
             isAiReady = isModelLoaded || (cloudState is CloudAIState.Ready),
             isSmartMode = isSmartMode,
             headTilt = overlayHeadTilt,
