@@ -3446,10 +3446,23 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
      */
     private fun isCommandAtStart(text: String, command: String): Boolean {
         val lower = text.lowercase().trim()
-        val words = lower.split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (words.isEmpty()) return false
-        val prefix = words.take(3).joinToString(" ")
-        return prefix.contains(command.lowercase())
+        if (lower.isEmpty()) return false
+        val cmd = command.lowercase()
+        // Позиция команды в тексте
+        val cmdIdx = lower.indexOf(cmd)
+        if (cmdIdx < 0) return false
+        // Конец 3-го слова
+        val firstThreeWords = lower.split(Regex("\\s+")).filter { it.isNotEmpty() }.take(3)
+        var endOfThirdWord = 0
+        var pos = 0
+        for (w in firstThreeWords) {
+            val idx = lower.indexOf(w, pos)
+            if (idx < 0) break
+            endOfThirdWord = idx + w.length
+            pos = endOfThirdWord
+        }
+        // Команда должна начинаться не позже конца 3-го слова
+        return cmdIdx < endOfThirdWord
     }
 
        fun sendUserMessage(
