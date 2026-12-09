@@ -3574,7 +3574,11 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
         // Реакция на «привет» — робот машет рукой
         if (lowerText.contains("привет") || lowerText.contains("здравствуй") || lowerText.contains("хай")) {
-            triggerRobotGreeting()
+            if (_robotSkin.value == 2) {
+                triggerRobotJump()
+            } else {
+                triggerRobotGreeting()
+            }
         }
 
         // Если загружена модель-переводчик, команды памяти игнорируются —
