@@ -4571,7 +4571,14 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
     private fun executeAvatarCommand(cmd: String) {
         when (cmd) {
-            "махни рукой" -> triggerOverlayWave()
+            "махни рукой" -> {
+                // У медузы нет анимации маха рукой — делаем прыжок с пламенем
+                if (_robotSkin.value == 2) {
+                    triggerRobotJump()
+                } else {
+                    triggerOverlayWave()
+                }
+            }
             "лети домой" -> triggerAvatarFlyHome()
             "лети сюда" -> triggerAvatarFlyHere()
             "расти" -> triggerAvatarGrow()
