@@ -286,32 +286,31 @@ class FloatingRobotService : LifecycleService() {
                     jumpElapsedMs += frameMs
 
                     // Фазы прыжка (синхронно с jumpProgressAnim в ThinkingRobotAnimation):
-                    //   0–250    мс — стоим (пламя разгорается)
-                    //   250–450  мс — подъём на jumpAmplitudePx
-                    //   450–650  мс — стоим в верхней точке
-                    //   650–900  мс — спуск
-                    //   900–1100 мс — стоим (пламя гаснет)
+                    //   0–450    мс — стоим (пламя разгорается)
+                    //   450–800  мс — подъём на jumpAmplitudePx
+                    //   800–1200 мс — стоим в верхней точке
+                    //   1200–1650 мс — спуск
+                    //   1650–2000 мс — стоим (пламя гаснет)
                     val jumpOffsetPx: Int = when {
-                        jumpElapsedMs < 250L -> 0
-                        jumpElapsedMs < 450L -> {
-                            val t = (jumpElapsedMs - 250L).toFloat() / 200f
+                        jumpElapsedMs < 450L -> 0
+                        jumpElapsedMs < 800L -> {
+                            val t = (jumpElapsedMs - 450L).toFloat() / 350f
                             val eased = t * t * (3f - 2f * t)
                             -(jumpAmplitudePx * eased).toInt()
                         }
-                        jumpElapsedMs < 650L -> -jumpAmplitudePx
-                        jumpElapsedMs < 900L -> {
-                            val t = (jumpElapsedMs - 650L).toFloat() / 250f
+                        jumpElapsedMs < 1200L -> -jumpAmplitudePx
+                        jumpElapsedMs < 1650L -> {
+                            val t = (jumpElapsedMs - 1200L).toFloat() / 450f
                             val eased = t * t * (3f - 2f * t)
                             -(jumpAmplitudePx * (1f - eased)).toInt()
                         }
-                        jumpElapsedMs < 1100L -> 0
+                        jumpElapsedMs < 2000L -> 0
                         else -> {
                             jumpActive = false
                             jumpElapsedMs = 0L
                             0
                         }
                     }
-
                     val newY = (baseline + jumpOffsetPx).coerceAtLeast(0)
                     if (currentParams.y != newY) {
                         currentParams.y = newY
