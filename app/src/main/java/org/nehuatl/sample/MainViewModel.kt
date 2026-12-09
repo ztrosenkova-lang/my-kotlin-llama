@@ -4163,6 +4163,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
     internal fun appendSystemMessageWithButtons(text: String, buttons: List<PromptButton>) {
         _chatHistory.value = _chatHistory.value + ChatMessage("system", text, buttons)
+        syncChatToFile()
     }
 
             fun abortLocal() {
