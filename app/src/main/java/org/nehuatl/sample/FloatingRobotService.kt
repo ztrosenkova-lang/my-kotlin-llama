@@ -349,10 +349,9 @@ class FloatingRobotService : LifecycleService() {
                 // Поднимаем MainActivity на передний план (из foreground-сервиса
                 // это разрешено, в отличие от Application-контекста).
                 try {
-                    val openIntent = Intent(this, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                    }
+                    val openIntent = Intent(this, MainActivity::class.java)
+                    openIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
                     startActivity(openIntent)
                     Log.d(TAG, "ACTION_STOP: MainActivity поднята на передний план")
                 } catch (e: Exception) {
