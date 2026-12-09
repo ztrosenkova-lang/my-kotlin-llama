@@ -4368,22 +4368,22 @@ fun ThinkingRobotAnimation(
     LaunchedEffect(isJumping) {
         if (isJumping) {
             // Плавный связный прыжок:
-            // 0–250    — пламя разгорается (0 → 1), робот ещё на месте.
-            // 250–450  — робот поднимается (0 → 1), пламя на пике.
-            // 450–650  — робот висит в верхней точке, пламя на пике.
-            // 650–900  — робот опускается (1 → 0), пламя начинает гаснуть.
-            // 900–1100 — пламя гаснет (1 → 0), робот уже на месте.
+            // 0–450    — пламя разгорается (0 → 1), робот ещё на месте.
+            // 450–800  — робот поднимается (0 → 1), пламя на пике.
+            // 800–1200 — робот висит в верхней точке, пламя на пике.
+            // 1200–1650 — робот опускается (1 → 0), пламя начинает гаснуть.
+            // 1650–2000 — пламя гаснет (1 → 0), робот уже на месте.
             launch {
                 jumpProgressAnim.animateTo(
                     targetValue = 1f,
                     animationSpec = keyframes {
-                        durationMillis = 1100
+                        durationMillis = 2000
                         0f at 0 using FastOutSlowInEasing
-                        0f at 250 using LinearEasing
-                        1f at 450 using FastOutSlowInEasing
-                        1f at 650 using LinearEasing
-                        0f at 900 using FastOutSlowInEasing
-                        0f at 1100
+                        0f at 450 using LinearEasing
+                        1f at 800 using FastOutSlowInEasing
+                        1f at 1200 using LinearEasing
+                        0f at 1650 using FastOutSlowInEasing
+                        0f at 2000
                     }
                 )
             }
@@ -4391,12 +4391,12 @@ fun ThinkingRobotAnimation(
                 flameIntensityAnim.animateTo(
                     targetValue = 0f,
                     animationSpec = keyframes {
-                        durationMillis = 1100
+                        durationMillis = 2000
                         0f at 0
-                        1f at 250
-                        1f at 650
-                        0f at 900
-                        0f at 1100
+                        1f at 450
+                        1f at 1200
+                        0f at 1650
+                        0f at 2000
                     }
                 )
             }
