@@ -2359,13 +2359,13 @@ fun RobotSkin2(
                 jumpAnim.animateTo(
                     targetValue = 1f,
                     animationSpec = keyframes {
-                        durationMillis = 1100
+                        durationMillis = 2000
                         0f at 0 using FastOutSlowInEasing
-                        0f at 250 using LinearEasing
-                        1f at 450 using FastOutSlowInEasing
-                        1f at 650 using LinearEasing
-                        0f at 900 using FastOutSlowInEasing
-                        0f at 1100
+                        0f at 450 using LinearEasing
+                        1f at 800 using FastOutSlowInEasing
+                        1f at 1200 using LinearEasing
+                        0f at 1650 using FastOutSlowInEasing
+                        0f at 2000
                     }
                 )
             }
@@ -2374,12 +2374,12 @@ fun RobotSkin2(
                 flameAnim.animateTo(
                     targetValue = 0f,
                     animationSpec = keyframes {
-                        durationMillis = 1100
+                        durationMillis = 2000
                         0f at 0
-                        1f at 250
-                        1f at 650
-                        0f at 900
-                        0f at 1100
+                        1f at 450
+                        1f at 1200
+                        0f at 1650
+                        0f at 2000
                     }
                 )
             }
