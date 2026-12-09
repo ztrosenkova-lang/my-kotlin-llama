@@ -519,8 +519,13 @@ fun ChatScreen(
                             robotOnOrbit = false
                             viewModel.appendSystemMessage("🤖 Робот прилетает с орбиты")
                         }
-                        command == "махни рукой" -> {waveSignal = true
-                   }
+                        command == "махни рукой" -> {
+                            if (viewModel.robotSkin.value == 2) {
+                                viewModel.triggerRobotJump()
+                            } else {
+                                waveSignal = true
+                            }
+                        }
                         command == "расти" || command == "рости" -> {
                             growBigSignal = true
                         }
@@ -1454,9 +1459,14 @@ LaunchedEffect(isSpeaking) {
                             viewModel.appendSystemMessage("🤖 Робот прилетает с орбиты")
                             promptInput = ""
                         }
-                        command == "махни рукой" -> { waveSignal = true
-                   promptInput = ""
-}
+                        command == "махни рукой" -> {
+                            if (robotSkin == 2) {
+                                viewModel.triggerRobotJump()
+                            } else {
+                                waveSignal = true
+                            }
+                            promptInput = ""
+                        }
                         command == "расти" || command == "рости" -> {
                             growBigSignal = true
                             promptInput = ""
