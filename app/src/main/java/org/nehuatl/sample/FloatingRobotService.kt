@@ -344,6 +344,7 @@ class FloatingRobotService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         Log.d(TAG, "onStartCommand: action=${intent?.action}")
 
+        when (intent?.action) {
             ACTION_STOP -> {
                 // Поднимаем MainActivity на передний план (из foreground-сервиса
                 // это разрешено, в отличие от Application-контекста).
