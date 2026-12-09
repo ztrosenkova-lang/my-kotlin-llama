@@ -3441,6 +3441,17 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         }
     }
 
+    /**
+     * Проверяет, что команда встречается в первых 3 словах текста.
+     */
+    private fun isCommandAtStart(text: String, command: String): Boolean {
+        val lower = text.lowercase().trim()
+        val words = lower.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return false
+        val prefix = words.take(3).joinToString(" ")
+        return prefix.contains(command.lowercase())
+    }
+
        fun sendUserMessage(
         text: String,
         imagePath: String? = null
@@ -3560,20 +3571,20 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
                 if (!isTranslator) {
                        when {
-                lowerText.contains("отключить режим управления аватаром") -> {
+                isCommandAtStart(lowerText, "отключить режим управления аватаром") -> {
                     disableAvatarMode()
                     return
                 }
-                lowerText.contains("режим управления аватаром") -> {
+                isCommandAtStart(lowerText, "режим управления аватаром") -> {
                     enableAvatarMode()
                     return
                 }
-                lowerText.contains(BRAIN_EDIT_COMMAND) -> {
+                isCommandAtStart(lowerText, BRAIN_EDIT_COMMAND) -> {
                     showBrainEditor()
                     appendSystemMessage("🧠 Открыт редактор Brain.txt")
                     return
                 }
-                lowerText.contains("редактировать чат") -> {
+                isCommandAtStart(lowerText, "редактировать чат") -> {
                     showChatEditor()
                     return
                 }
@@ -3581,9 +3592,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                     showMessenger()
                     return
                 }
-                lowerText.contains(REMEMBER_COMMAND) -> {
-                    // Ищем «запомни» в нижнем регистре, но отрезаем от оригинала
-                    // по позиции — чтобы работало с «Запомни», «ЗАПОМНИ» и т.д.
+                isCommandAtStart(lowerText, REMEMBER_COMMAND) -> {
                     val lowerIndex = lowerText.indexOf(REMEMBER_COMMAND)
                     val cleanText = if (lowerIndex >= 0) {
                         text.substring(lowerIndex + REMEMBER_COMMAND.length).trim()
@@ -3597,11 +3606,11 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                     }
                     return
                 }
-                lowerText.contains(ALARM_COMMAND) || lowerText.contains(REMIND_COMMAND) -> {
+                isCommandAtStart(lowerText, ALARM_COMMAND) || isCommandAtStart(lowerText, REMIND_COMMAND) -> {
                     handleAlarmCommand(text)
                     return
                 }
-                lowerText.contains(RECALL_COMMAND) || lowerText.contains(FIND_COMMAND) || lowerText.contains(SEARCH_COMMAND) || lowerText.contains(CHAT_LOOKUP_COMMAND) -> {
+                isCommandAtStart(lowerText, RECALL_COMMAND) || isCommandAtStart(lowerText, FIND_COMMAND) || isCommandAtStart(lowerText, SEARCH_COMMAND) || isCommandAtStart(lowerText, CHAT_LOOKUP_COMMAND) -> {
                     if (_currentMode.value == AIMode.NEUTRAL) {
                         when {
                             lowerText.contains(CHAT_LOOKUP_COMMAND) -> {
@@ -3706,8 +3715,8 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     fun generateCloud(prompt: String) {
         val lowerPrompt = prompt.trim().lowercase()
 
-                if (lowerPrompt.startsWith(REMEMBER_COMMAND)) {
-            val cleanText = prompt.substring(REMEMBER_COMMAND.length).trim()
+                if (isCommandAtStart(lowerPrompt, REMEMBER_COMMAND)) {
+            val cleanText = prompt.substring(prompt.lowercase().indexOf(REMEMBER_COMMAND) + REMEMBER_COMMAND.length).trim()
             if (cleanText.isNotEmpty()) {
                 saveToLongTermMemory(cleanText)
             } else {
@@ -3716,7 +3725,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             return
         }
 
-        if (prompt.lowercase().contains(ALARM_COMMAND) || prompt.lowercase().contains(REMIND_COMMAND)) {
+        if (isCommandAtStart(lowerPrompt, ALARM_COMMAND) || isCommandAtStart(lowerPrompt, REMIND_COMMAND)) {
             handleAlarmCommand(prompt)
             return
         }
@@ -3895,8 +3904,8 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             return
         }
 
-                if (lowerPrompt.startsWith(REMEMBER_COMMAND)) {
-            val cleanText = prompt.substring(REMEMBER_COMMAND.length).trim()
+                if (isCommandAtStart(lowerPrompt, REMEMBER_COMMAND)) {
+            val cleanText = prompt.substring(prompt.lowercase().indexOf(REMEMBER_COMMAND) + REMEMBER_COMMAND.length).trim()
             if (cleanText.isNotEmpty()) {
                 saveToLongTermMemory(cleanText)
             } else {
@@ -3905,7 +3914,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             return
         }
 
-        if (prompt.lowercase().contains(ALARM_COMMAND) || prompt.lowercase().contains(REMIND_COMMAND)) {
+        if (isCommandAtStart(lowerPrompt, ALARM_COMMAND) || isCommandAtStart(lowerPrompt, REMIND_COMMAND)) {
             handleAlarmCommand(prompt)
             return
         }
