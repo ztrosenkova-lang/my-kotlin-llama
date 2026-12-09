@@ -1249,7 +1249,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 scope.launch {
                     for (cmd in commands) {
                         executeAvatarCommand(cmd)
-                        delay(2000)
+                        delay(4000)
                     }
                 }
             }
