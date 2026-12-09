@@ -123,7 +123,9 @@ class FloatingRobotService : LifecycleService() {
                 } else {
                     val command = text.trim().lowercase()
                     when (command) {
-                        "махни рукой" -> vm.triggerOverlayWave()
+                        "махни рукой" -> {
+                            if (vm.robotSkin.value == 2) vm.triggerRobotJump() else vm.triggerOverlayWave()
+                        }
                         "медуза" -> vm.setRobotSkin(2)
                         "робот" -> vm.setRobotSkin(1)
                         "расти", "рости" -> vm.triggerAvatarGrow()
@@ -720,7 +722,9 @@ class FloatingRobotService : LifecycleService() {
                                         } else {
                                             val command = text.trim().lowercase()
                                             when (command) {
-                                                "махни рукой" -> innerVm.triggerOverlayWave()
+                                                "махни рукой" -> {
+                                                    if (innerVm.robotSkin.value == 2) innerVm.triggerRobotJump() else innerVm.triggerOverlayWave()
+                                                }
                                                 "медуза" -> innerVm.setRobotSkin(2)
                                                 "робот" -> innerVm.setRobotSkin(1)
                                                 "расти", "рости" -> innerVm.triggerAvatarGrow()
