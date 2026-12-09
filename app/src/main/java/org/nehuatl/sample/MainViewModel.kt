@@ -1226,11 +1226,13 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
                } else {
-            val (cleanedText, systemMessages) = parseAvatarCommands(fullText)
+            val (cleanedText, commands) = parseAvatarCommands(fullText)
             _cloudGeneratedText.value = cleanedText
-            for (sysMsg in systemMessages) {
-                appendSystemMessage(sysMsg)
+
+            for (cmd in commands) {
+                avatarCommandSystemMessage(cmd)?.let { appendSystemMessage(it) }
             }
+
             if (_isChatScreenVisible.value) {
                 _pendingTextToPrint.value = cleanedText
                         } else {
@@ -1242,6 +1244,15 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
             speakText(cleanedText)
+
+            if (commands.isNotEmpty()) {
+                scope.launch {
+                    for (cmd in commands) {
+                        executeAvatarCommand(cmd)
+                        delay(2000)
+                    }
+                }
+            }
 
             if (_visionPhase.value == VisionPhase.VISION_READY) {
                 _visionPhase.value = VisionPhase.IDLE
@@ -1333,11 +1344,14 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
                 } else {
-            val (cleanedText, systemMessages) = parseAvatarCommands(fullText)
+            val (cleanedText, commands) = parseAvatarCommands(fullText)
             _generatedText.value = cleanedText
-            for (sysMsg in systemMessages) {
-                appendSystemMessage(sysMsg)
+
+            // Системные сообщения — сразу, в порядке команд
+            for (cmd in commands) {
+                avatarCommandSystemMessage(cmd)?.let { appendSystemMessage(it) }
             }
+
             if (_isChatScreenVisible.value) {
                 _pendingTextToPrint.value = cleanedText
                         } else {
@@ -1349,6 +1363,16 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
             speakText(cleanedText)
+
+            // Команды выполняются по очереди с паузой 2000 мс
+            if (commands.isNotEmpty()) {
+                scope.launch {
+                    for (cmd in commands) {
+                        executeAvatarCommand(cmd)
+                        delay(2000)
+                    }
+                }
+            }
             // Vision-запрос завершён — снимаем фазу VISION_READY,
             // иначе статус-бар и пояс робота будут вечно показывать
             // «Зрение готово — анализирую...» / «Зрение готово».
@@ -4542,51 +4566,35 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         val commands = regex.findAll(text).map { it.groupValues[1].trim().lowercase() }.toList()
         text = regex.replace(text, "").replace(Regex("\\n{3,}"), "\n\n").trim()
 
-        val systemMessages = mutableListOf<String>()
-
-        for (cmd in commands) {
-            when (cmd) {
-                "махни рукой" -> {
-                    triggerOverlayWave()
-                    systemMessages.add("🎭 Аватар поприветствовал пользователя")
-                }
-                "лети домой" -> {
-                    triggerAvatarFlyHome()
-                    systemMessages.add("🎭 Аватар улетел на орбиту к себе домой")
-                }
-                "лети сюда" -> {
-                    triggerAvatarFlyHere()
-                    systemMessages.add("🎭 Аватар вернулся в приложение с орбиты,где он живет")
-                }
-                "расти" -> {
-                    triggerAvatarGrow()
-                    systemMessages.add("🎭 Аватар увеличился и стал заметнее")
-                }
-                "сдуйся" -> {
-                    triggerAvatarShrink()
-                    systemMessages.add("🎭 Аватар уменьшился и не мешает")
-                }
-                "выйди из матрицы" -> {
-                    triggerAvatarExitMatrix()
-                    systemMessages.add("🎭 Аватар вышел на экран телефона из приложения")
-                }
-                "уйди" -> {
-                    triggerAvatarHide()
-                    systemMessages.add("🎭 Аватар ушел с экрана телефона и вернулся в приложение")
-                }
-                "медуза" -> {
-                    setRobotSkin(2)
-                    systemMessages.add("🎭 Аватар сменил скин на «медуза»")
-                }
-                "робот" -> {
-                    setRobotSkin(1)
-                    systemMessages.add("🎭 Аватар сменил скин на «робот»")
-                }
-            }
-        }
-        return text to systemMessages
+        return text to commands
     }
 
+    private fun executeAvatarCommand(cmd: String) {
+        when (cmd) {
+            "махни рукой" -> triggerOverlayWave()
+            "лети домой" -> triggerAvatarFlyHome()
+            "лети сюда" -> triggerAvatarFlyHere()
+            "расти" -> triggerAvatarGrow()
+            "сдуйся" -> triggerAvatarShrink()
+            "выйди из матрицы" -> triggerAvatarExitMatrix()
+            "уйди" -> triggerAvatarHide()
+            "медуза" -> setRobotSkin(2)
+            "робот" -> setRobotSkin(1)
+        }
+    }
+
+    private fun avatarCommandSystemMessage(cmd: String): String? = when (cmd) {
+        "махни рукой" -> "🎭 Аватар поприветствовал пользователя,махнув ему рукой"
+        "лети домой" -> "🎭 Аватар улетел на орбиту вокруг солнца,где он живет"
+        "лети сюда" -> "🎭 Аватар прилетел с орбиты в приложение для общения"
+        "расти" -> "🎭 Аватар увеличился"
+        "сдуйся" -> "🎭 Аватар уменьшился"
+        "выйди из матрицы" -> "🎭 Аватар вышел из приложения на общий экран смартфона"
+        "уйди" -> "🎭 Аватар вернулся в приложение с общего экрана смартфона"
+        "медуза" -> "🎭 Аватар сменил скин на «медуза»"
+        "робот" -> "🎭 Аватар сменил скин на «робот»"
+        else -> null
+    }
     private val _avatarFlyHomeSignal = MutableStateFlow(false)
     val avatarFlyHomeSignal: StateFlow<Boolean> = _avatarFlyHomeSignal.asStateFlow()
     private val _avatarFlyHereSignal = MutableStateFlow(false)
