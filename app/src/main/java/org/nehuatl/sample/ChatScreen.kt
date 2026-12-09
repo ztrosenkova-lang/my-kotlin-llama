@@ -453,6 +453,7 @@ fun ChatScreen(
     // Реакции робота на пользователя
     var headTiltTarget by remember { mutableStateOf(0f) }
     var headNodTarget by remember { mutableStateOf(0f) }
+    var headNodTrigger by remember { mutableStateOf(0) }
     // Направление махания рукой при тапе: -1f влево, +1f вправо, 0f нет
     var tapWaveDirection by remember { mutableStateOf(0f) }
 
@@ -1085,9 +1086,10 @@ LaunchedEffect(isSpeaking) {
     }
 
     // Автосброс кивка через 0.8 сек
-    LaunchedEffect(headNodTarget) {
-        if (headNodTarget != 0f) {
-            delay(800)
+    LaunchedEffect(headNodTrigger) {
+        if (headNodTrigger > 0) {
+            headNodTarget = 1f
+            delay(150)
             headNodTarget = 0f
         }
     }
@@ -1427,12 +1429,10 @@ LaunchedEffect(isSpeaking) {
 
                         PromptInput(
                 prompt = promptInput,
-                                onPromptChange = {
+                onPromptChange = {
                     promptInput = it
-                    // Пока пользователь печатает — голова опускается вниз.
-                    // 1f — заметный наклон, хватает для визуального отклика.
                     if (it.isNotEmpty()) {
-                        headNodTarget = 1f
+                        headNodTrigger = headNodTrigger + 1
                     }
                 },
                                onGenerate = {
