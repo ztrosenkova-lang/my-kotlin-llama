@@ -4400,6 +4400,9 @@ fun ThinkingRobotAnimation(
                     }
                 )
             }
+        } else {
+            // isJumping = false — принудительно сбрасываем в 0.
+            flameIntensityAnim.snapTo(0f)
         }
     }
 
