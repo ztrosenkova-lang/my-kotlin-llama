@@ -2561,9 +2561,11 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         if (_isPreparingSpeech.value) {
             scope.launch {
                 delay(5000)
-                if (_isPreparingSpeech.value && !_isSpeaking.value) {
-                    Log.w(TAG, "TTS didn't start in 5s, resetting isPreparingSpeech")
+                if (_isPreparingSpeech.value) {
+                    Log.w(TAG, "TTS didn't finish in 5s, resetting isPreparingSpeech and isSpeaking")
                     _isPreparingSpeech.value = false
+                    _isSpeaking.value = false
+                    _speakStartTrigger.value = false
                 }
             }
         }
@@ -2641,7 +2643,8 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
        private fun speakWithAndroidTts(text: String, languageCode: String) {
         val tts = androidTts
         if (tts == null || !androidTtsReady) {
-            Log.w(TAG, "Android TTS not ready")
+            Log.w(TAG, "Android TTS not ready — сбрасываю isPreparingSpeech")
+            _isPreparingSpeech.value = false
             return
         }
         val locale = when (languageCode.lowercase()) {
@@ -2669,6 +2672,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             }
             else -> {
                 Log.w(TAG, "TTS not available for $locale (availability=$availability)")
+                _isPreparingSpeech.value = false
             }
         }
     }
