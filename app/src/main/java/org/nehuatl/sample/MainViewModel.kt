@@ -3566,6 +3566,15 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                     }
                 }
             }
+            AIMode.CLOUD -> {
+                if (!isCloudConfigured()) {
+                    appendSystemMessage("⚠️ Облачный ИИ не настроен. Настройте через 'облачный ии'.")
+                    return
+                }
+                ensureVisionModelLoaded {
+                    generateLocal(text, jpegPath)
+                }
+            }
             else -> {
                 appendSystemMessage("⚠️ Анализ изображений доступен только в локальном режиме")
             }
@@ -3718,17 +3727,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
             AIMode.CLOUD -> {
-                if (imagePath != null) {
-                    // Картинка в облачном режиме — описываем локальным проектором SmolVLM2,
-                    // потом возвращаемся в облачный режим (config облака сохранён в SharedPreferences).
-                    if (!isCloudConfigured()) {
-                        appendSystemMessage("⚠️ Облачный ИИ не настроен. Настройте через 'облачный ии'.")
-                        return
-                    }
-                    ensureVisionModelLoaded {
-                        generateLocal(text, jpegPath)
-                    }
-                } else if (isCloudConfigured()) {
+                if (isCloudConfigured()) {
                     generateCloud(text)
                 } else {
                     appendSystemMessage("⚠️ Облачный ИИ не настроен. Настройте через 'облачный ии'.")
