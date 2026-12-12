@@ -4651,6 +4651,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             "уйди" -> triggerAvatarHide()
             "медуза" -> setRobotSkin(2)
             "робот" -> setRobotSkin(1)
+            "активировать зрение" -> triggerOpenMediaPicker()
         }
     }
 
@@ -4664,6 +4665,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         "уйди" -> "🎭 Аватар вернулся в приложение с общего экрана смартфона"
         "медуза" -> "🎭 Аватар сменил скин на «медуза»"
         "робот" -> "🎭 Аватар сменил скин на «робот»"
+        "активировать зрение" -> "🎭 Аватар активировал зрение"
         else -> null
     }
     private val _avatarFlyHomeSignal = MutableStateFlow(false)
@@ -4678,6 +4680,12 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     val avatarExitMatrixSignal: StateFlow<Boolean> = _avatarExitMatrixSignal.asStateFlow()
     private val _avatarHideSignal = MutableStateFlow(false)
     val avatarHideSignal: StateFlow<Boolean> = _avatarHideSignal.asStateFlow()
+
+    private val _openMediaPickerSignal = MutableStateFlow(false)
+    val openMediaPickerSignal: StateFlow<Boolean> = _openMediaPickerSignal.asStateFlow()
+
+    fun triggerOpenMediaPicker() { _openMediaPickerSignal.value = true }
+    fun clearOpenMediaPickerSignal() { _openMediaPickerSignal.value = false }
 
     fun triggerAvatarFlyHome() { _avatarFlyHomeSignal.value = true }
     fun triggerAvatarFlyHere() { _avatarFlyHereSignal.value = true }
