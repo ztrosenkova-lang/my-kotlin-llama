@@ -791,8 +791,10 @@ ModelFormat.GEMMA -> {
         }
     }
 
-        private fun cleanResponse(text: String): String {
+    private fun cleanResponse(text: String): String {
         return text
+            // Убираем префиксы ролей в начале ответа (Assistant:, User:, System:)
+            .replace(Regex("^\\s*(Assistant|User|System|Falcon|ASSISTANT|USER|SYSTEM|FALCON)\\s*:\\s*", RegexOption.IGNORE_CASE), "")
             // Убираем блоки размышлений reasoning-моделей
             .replace(Regex("<think>[\\s\\S]*?</think>", RegexOption.IGNORE_CASE), "")
             .replace(Regex("<thinking>[\\s\\S]*?</thinking>", RegexOption.IGNORE_CASE), "")
