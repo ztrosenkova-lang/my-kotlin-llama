@@ -1734,7 +1734,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
             // Свободно >= 0.8 ГБ — точно хватит (после выгрузки текстовой модели).
             // Или всего >= 3 ГБ — телефон достаточно мощный, чтобы загрузить vision.
-            availGb >= 0.8 || totalGb >= 3.0
+            availGb >= 2.5 || totalGb >= 6.0
         } catch (e: Exception) {
             Log.e(TAG, "Ошибка проверки RAM: ${e.message}")
             false
@@ -1775,8 +1775,8 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
                 _visionPhase.value = VisionPhase.LOADING_VISION
 
-                val modelPath = copyAssetToFiles("smolvlm2_500m.gguf", "smolvlm2_500m.gguf")
-                val mmprojPath = copyAssetToFiles("smolvlm2_500m_mmproj.gguf", "smolvlm2_500m_mmproj.gguf")
+                val modelPath = copyAssetToFiles("smolvlm2_2.2b.gguf", "smolvlm2_2.2b.gguf")
+                val mmprojPath = copyAssetToFiles("smolvlm2_2.2b_mmproj.gguf", "smolvlm2_2.2b_mmproj.gguf")
                 Log.d(TAG, "ensureVisionModelLoaded: modelPath=$modelPath, mmprojPath=$mmprojPath")
 
                 if (modelPath == null || mmprojPath == null) {
