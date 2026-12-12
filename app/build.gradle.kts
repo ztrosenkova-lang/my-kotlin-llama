@@ -134,10 +134,10 @@ val ttsModelArchive = file("${layout.buildDirectory.get().asFile}/tts-model/vits
 val ttsModelUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ru_RU-ruslan-medium.tar.bz2"
 
 val visionModelDir = file("$projectDir/src/main/assets/vision")
-val visionModelFile = File(visionModelDir, "smolvlm2_500m.gguf")
-val visionMmprojFile = File(visionModelDir, "smolvlm2_500m_mmproj.gguf")
-val visionModelUrl = "https://huggingface.co/ggml-org/SmolVLM2-500M-Video-Instruct-GGUF/resolve/main/SmolVLM2-500M-Video-Instruct-Q8_0.gguf"
-val visionMmprojUrl = "https://huggingface.co/ggml-org/SmolVLM2-500M-Video-Instruct-GGUF/resolve/main/mmproj-SmolVLM2-500M-Video-Instruct-f16.gguf"
+val visionModelFile = File(visionModelDir, "smolvlm2_2.2b.gguf")
+val visionMmprojFile = File(visionModelDir, "smolvlm2_2.2b_mmproj.gguf")
+val visionModelUrl = "https://huggingface.co/ggml-org/SmolVLM2-2.2B-Instruct-GGUF/resolve/main/SmolVLM2-2.2B-Instruct-Q8_0.gguf"
+val visionMmprojUrl = "https://huggingface.co/ggml-org/SmolVLM2-2.2B-Instruct-GGUF/resolve/main/mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf"
 
 tasks.register("downloadSherpaAar") {
     doLast {
