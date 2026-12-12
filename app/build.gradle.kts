@@ -257,7 +257,7 @@ tasks.register("downloadVisionModel") {
 
         visionModelDir.mkdirs()
 
-        println("Downloading SmolVLM2-2.2B model from $visionModelUrl")
+        println("Downloading Gemma 3 4B model from $visionModelUrl")
         val modelConnection = URL(visionModelUrl).openConnection() as HttpURLConnection
         modelConnection.instanceFollowRedirects = true
         modelConnection.connectTimeout = 60000
@@ -274,7 +274,7 @@ tasks.register("downloadVisionModel") {
             throw GradleException("Downloaded model is too small (${visionModelFile.length()} bytes). Download failed.")
         }
 
-        println("Downloading SmolVLM2-2.2B mmproj from $visionMmprojUrl")
+        println("Downloading Gemma 3 4B mmproj from $visionMmprojUrl")
         val mmprojConnection = URL(visionMmprojUrl).openConnection() as HttpURLConnection
         mmprojConnection.instanceFollowRedirects = true
         mmprojConnection.connectTimeout = 60000
