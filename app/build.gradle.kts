@@ -274,7 +274,7 @@ tasks.register("downloadVisionModel") {
             throw GradleException("Downloaded model is too small (${visionModelFile.length()} bytes). Download failed.")
         }
 
-        println("Downloading SmolVLM2-500M mmproj from $visionMmprojUrl")
+        println("Downloading SmolVLM2-2.2B mmproj from $visionMmprojUrl")
         val mmprojConnection = URL(visionMmprojUrl).openConnection() as HttpURLConnection
         mmprojConnection.instanceFollowRedirects = true
         mmprojConnection.connectTimeout = 60000
