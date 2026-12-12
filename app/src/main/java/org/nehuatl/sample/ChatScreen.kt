@@ -1189,6 +1189,14 @@ LaunchedEffect(isSpeaking) {
         }
     }
 
+    val openMediaPickerSignal by viewModel.openMediaPickerSignal.collectAsStateWithLifecycle(initialValue = false)
+    LaunchedEffect(openMediaPickerSignal) {
+        if (openMediaPickerSignal) {
+            showMediaPicker = true
+            viewModel.clearOpenMediaPickerSignal()
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
