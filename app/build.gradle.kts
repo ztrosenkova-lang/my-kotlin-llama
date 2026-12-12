@@ -257,7 +257,7 @@ tasks.register("downloadVisionModel") {
 
         visionModelDir.mkdirs()
 
-        println("Downloading SmolVLM2-500M model from $visionModelUrl")
+        println("Downloading SmolVLM2-2.2B model from $visionModelUrl")
         val modelConnection = URL(visionModelUrl).openConnection() as HttpURLConnection
         modelConnection.instanceFollowRedirects = true
         modelConnection.connectTimeout = 60000
