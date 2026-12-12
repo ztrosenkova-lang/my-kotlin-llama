@@ -1856,11 +1856,13 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                     temperature.value = savedTemperature
                     contextSize.value = savedContextSize
 
-                                       llamaHelper.load(
+                    llamaHelper.load(
                         savedModelPath!!,
                         savedContextSize,
                         savedMmprojPath
                     ) { _ ->
+                        currentModelPath = savedModelPath
+                        currentMmprojPath = savedMmprojPath
                         Log.d(TAG, "Текстовая модель восстановлена")
                         _visionPhase.value = VisionPhase.TEXT_RESTORED
                         appendSystemMessage("✅ Текстовая модель загружена обратно")
