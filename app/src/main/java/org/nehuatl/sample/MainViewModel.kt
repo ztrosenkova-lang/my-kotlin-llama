@@ -1364,6 +1364,12 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             }
             speakText(cleanedText)
 
+            // Если это был vision-запрос в облачном режиме — выгружаем SmolVLM2
+            // и возвращаемся в облако (config облака в SharedPreferences, ничего не восстанавливаем).
+            if (_currentMode.value == AIMode.CLOUD && isVisionModelLoaded) {
+                releaseVisionModel()
+            }
+
             // Команды выполняются по очереди с паузой 2000 мс
             if (commands.isNotEmpty()) {
                 scope.launch {
@@ -1809,6 +1815,25 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 _visionPhase.value = VisionPhase.IDLE
                 Log.e(TAG, "Ошибка загрузки vision: ${e.message}")
                 appendSystemMessage("❌ Ошибка загрузки зрения: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * Выгружает vision-модель (SmolVLM2) без восстановления локальной текстовой модели.
+     * Используется в облачном режиме: после описания картинки SmolVLM2 не нужен,
+     * а локальная текстовая модель не загружалась.
+     */
+    fun releaseVisionModel() {
+        if (!isVisionModelLoaded) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                llamaHelper.release()
+                isVisionModelLoaded = false
+                _visionPhase.value = VisionPhase.IDLE
+                Log.d(TAG, "Vision model released (cloud mode)")
+            } catch (e: Exception) {
+                Log.e(TAG, "releaseVisionModel failed: ${e.message}")
             }
         }
     }
@@ -3692,9 +3717,17 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                     appendSystemMessage("⚠️ Локальная модель не загружена. Загрузите модель через 'движок'.")
                 }
             }
-                       AIMode.CLOUD -> {
+            AIMode.CLOUD -> {
                 if (imagePath != null) {
-                    appendSystemMessage("⚠️ Облачный ИИ не поддерживает анализ изображений")
+                    // Картинка в облачном режиме — описываем локальным проектором SmolVLM2,
+                    // потом возвращаемся в облачный режим (config облака сохранён в SharedPreferences).
+                    if (!isCloudConfigured()) {
+                        appendSystemMessage("⚠️ Облачный ИИ не настроен. Настройте через 'облачный ии'.")
+                        return
+                    }
+                    ensureVisionModelLoaded {
+                        generateLocal(text, jpegPath)
+                    }
                 } else if (isCloudConfigured()) {
                     generateCloud(text)
                 } else {
