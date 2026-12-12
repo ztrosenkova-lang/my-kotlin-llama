@@ -1775,8 +1775,8 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
                 _visionPhase.value = VisionPhase.LOADING_VISION
 
-                val modelPath = copyAssetToFiles("smolvlm2_2.2b.gguf", "smolvlm2_2.2b.gguf")
-                val mmprojPath = copyAssetToFiles("smolvlm2_2.2b_mmproj.gguf", "smolvlm2_2.2b_mmproj.gguf")
+                val modelPath = copyAssetToFiles("gemma-3-4b-it-Q4_K_M.gguf", "gemma-3-4b-it-Q4_K_M.gguf")
+                val mmprojPath = copyAssetToFiles("mmproj-model-f16.gguf", "mmproj-model-f16.gguf")
                 Log.d(TAG, "ensureVisionModelLoaded: modelPath=$modelPath, mmprojPath=$mmprojPath")
 
                 if (modelPath == null || mmprojPath == null) {
