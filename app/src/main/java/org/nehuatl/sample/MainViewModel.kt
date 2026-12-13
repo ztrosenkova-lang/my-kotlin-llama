@@ -451,6 +451,9 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         File(getApplication<Application>().filesDir, "biblioteka").apply { mkdirs() }
     }
 
+    private val _builtInBookNames = MutableStateFlow<Set<String>>(emptySet())
+    fun getBuiltInBookNames(): Set<String> = _builtInBookNames.value
+
     private val memorySearchEngine by lazy {
         MemorySearchEngine(memoryFile)
     }
@@ -2100,12 +2103,14 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         }
     }
 
-        fun ensureBibliotekaBooks() {
+    fun ensureBibliotekaBooks() {
         try {
             val assetDir = "biblioteka"
             val assetList = getApplication<Application>().assets.list(assetDir) ?: emptyArray()
-                        for (fileName in assetList) {
+            val builtIn = mutableSetOf<String>()
+            for (fileName in assetList) {
                 if (!fileName.endsWith(".txt", ignoreCase = true) && !fileName.endsWith(".pdf", ignoreCase = true)) continue
+                builtIn.add(fileName)
                 val destFile = File(bibliotekaDir, fileName)
                 if (!destFile.exists()) {
                     getApplication<Application>().assets.open("$assetDir/$fileName").use { input ->
@@ -2114,17 +2119,166 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                     Log.d(TAG, "Book copied: $fileName")
                 }
             }
+            _builtInBookNames.value = builtIn
         } catch (e: Exception) {
             Log.e(TAG, "ensureBibliotekaBooks failed: ${e.message}")
         }
     }
-
     fun listBibliotekaBooks(): List<File> {
         ensureBibliotekaBooks()
         return bibliotekaDir.listFiles()
             ?.filter { it.isFile && (it.name.endsWith(".txt", ignoreCase = true) || it.name.endsWith(".pdf", ignoreCase = true)) }
             ?.sortedBy { it.name.lowercase() }
             ?: emptyList()
+    }
+
+    /**
+     * Определяет папку по расширению файла:
+     * видео → biblioteka/видео/
+     * аудио → biblioteka/аудио/
+     * картинки → biblioteka/картинки/
+     * всё остальное (книги, документы, архивы) → biblioteka/ (корень)
+     */
+    private fun getFolderForFile(fileName: String): File {
+        val lower = fileName.lowercase()
+        val ext = lower.substringAfterLast('.', "")
+        val videoExts = setOf("mp4", "mkv", "avi", "webm", "mov", "3gp", "flv")
+        val audioExts = setOf("mp3", "m4a", "wav", "ogg", "flac", "aac", "opus")
+        val imageExts = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "gif", "bmp")
+        return when {
+            ext in videoExts -> File(bibliotekaDir, "видео").apply { mkdirs() }
+            ext in audioExts -> File(bibliotekaDir, "аудио").apply { mkdirs() }
+            ext in imageExts -> File(bibliotekaDir, "картинки").apply { mkdirs() }
+            else -> bibliotekaDir.apply { mkdirs() }
+        }
+    }
+
+    /**
+     * Копирует файл из uri в biblioteka/ (в нужную папку по расширению).
+     * При совпадении имени добавляет суффикс _1, _2, _3... до расширения.
+     * Возвращает File или null при ошибке.
+     */
+    fun copyFileToBiblioteka(uri: Uri): File? {
+        return try {
+            var displayName = ""
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) displayName = cursor.getString(idx) ?: ""
+                }
+            }
+            if (displayName.isEmpty()) displayName = uri.lastPathSegment ?: "file_${System.currentTimeMillis()}"
+
+            val folder = getFolderForFile(displayName)
+            val baseName = displayName.substringBeforeLast('.', displayName)
+            val ext = displayName.substringAfterLast('.', "")
+
+            var target = File(folder, displayName)
+            var suffix = 1
+            while (target.exists()) {
+                val newName = if (ext.isEmpty()) "${baseName}_$suffix" else "${baseName}_$suffix.$ext"
+                target = File(folder, newName)
+                suffix++
+            }
+
+            contentResolver.openInputStream(uri)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            } ?: return null
+
+            Log.d(TAG, "File copied to biblioteka: ${target.absolutePath}")
+            target
+        } catch (e: Exception) {
+            Log.e(TAG, "copyFileToBiblioteka failed: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * Удаляет файл из biblioteka/, если он не встроенный.
+     */
+    fun deleteFileFromBiblioteka(file: File): Boolean {
+        return try {
+            if (_builtInBookNames.value.contains(file.name)) {
+                Log.w(TAG, "deleteFileFromBiblioteka: built-in file, skip: ${file.name}")
+                return false
+            }
+            val ok = file.delete()
+            Log.d(TAG, "deleteFileFromBiblioteka: ${file.name} -> $ok")
+            ok
+        } catch (e: Exception) {
+            Log.e(TAG, "deleteFileFromBiblioteka failed: ${e.message}")
+            false
+        }
+    }
+
+    /**
+     * Список файлов из biblioteka/<type>/ (type = "видео", "аудио", "картинки").
+     */
+    fun listMediaFiles(type: String): List<File> {
+        val dir = File(bibliotekaDir, type)
+        if (!dir.exists()) return emptyList()
+        return dir.listFiles()
+            ?.filter { it.isFile }
+            ?.sortedBy { it.name.lowercase() }
+            ?: emptyList()
+    }
+
+    /**
+     * MIME-тип по расширению. Fallback — "*/*".
+     */
+    fun getMimeType(fileName: String): String {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return when (ext) {
+            "mp4" -> "video/mp4"
+            "mkv" -> "video/x-matroska"
+            "avi" -> "video/avi"
+            "webm" -> "video/webm"
+            "mov" -> "video/quicktime"
+            "3gp" -> "video/3gpp"
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "wav" -> "audio/wav"
+            "ogg" -> "audio/ogg"
+            "flac" -> "audio/flac"
+            "aac" -> "audio/aac"
+            "opus" -> "audio/opus"
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "heic", "heif" -> "image/heic"
+            "gif" -> "image/gif"
+            "bmp" -> "image/bmp"
+            "pdf" -> "application/pdf"
+            "txt" -> "text/plain"
+            "doc" -> "application/msword"
+            "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            "zip" -> "application/zip"
+            "epub" -> "application/epub+zip"
+            else -> "*/*"
+        }
+    }
+
+    /**
+     * Открывает файл внешним приложением через FileProvider.
+     */
+    fun openFileWithExternalApp(context: Context, file: File) {
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val mime = getMimeType(file.name)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            Log.e(TAG, "openFileWithExternalApp failed: ${e.message}")
+            appendSystemMessage("❌ Не удалось открыть файл: ${e.message}")
+        }
     }
 
     fun readBookText(file: File): String {
