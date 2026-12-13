@@ -2224,7 +2224,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     }
 
     /**
-     * MIME-тип по расширению. Fallback — "*/*".
+ * MIME-тип по расширению. Fallback — универсальный тип.
      */
     fun getMimeType(fileName: String): String {
         val ext = fileName.substringAfterLast('.', "").lowercase()
