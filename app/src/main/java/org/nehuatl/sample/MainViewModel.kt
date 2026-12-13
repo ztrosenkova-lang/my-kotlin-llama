@@ -2281,6 +2281,107 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         }
     }
 
+    /**
+     * Открывает системный share-диалог для отправки файлов
+     * через Quick Share, Bluetooth или любое другое приложение.
+     */
+    fun shareFiles(context: Context, files: List<File>) {
+        if (files.isEmpty()) return
+        try {
+            val uris = files.map { file ->
+                androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file
+                )
+            }
+            val intent = if (uris.size == 1) {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = getMimeType(files[0].name)
+                    putExtra(Intent.EXTRA_STREAM, uris[0])
+                }
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = "*/*"
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                }
+            }
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+            // На Android 7+ для ACTION_SEND_MULTIPLE нужно вручную выдать
+            // разрешение каждому приложению-получателю, иначе не все прочитают файлы.
+            val resInfoList = context.packageManager.queryIntentActivities(intent, 0)
+            for (resInfo in resInfoList) {
+                val packageName = resInfo.activityInfo.packageName
+                for (uri in uris) {
+                    context.grantUriPermission(
+                        packageName, uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+            }
+
+            val chooser = Intent.createChooser(intent, "Отправить через...")
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chooser)
+        } catch (e: Exception) {
+            Log.e(TAG, "shareFiles failed: ${e.message}")
+            appendSystemMessage("❌ Не удалось поделиться файлами: ${e.message}")
+        }
+    }
+
+    /**
+     * Копирует файлы в выбранную пользователем папку через SAF.
+     * Имя файла: <baseName>_<timestamp>.<ext>.
+     * Возвращает количество успешно скопированных файлов.
+     */
+    fun exportFilesToDisk(
+        context: Context,
+        treeUri: Uri,
+        files: List<File>,
+        onDone: (Int) -> Unit
+    ) {
+        scope.launch(Dispatchers.IO) {
+            var count = 0
+            val timestamp = System.currentTimeMillis()
+            for (file in files) {
+                try {
+                    val baseName = file.nameWithoutExtension
+                    val ext = file.name.substringAfterLast('.', "")
+                    val newName = if (ext.isEmpty()) "${baseName}_$timestamp" else "${baseName}_${timestamp}.$ext"
+                    val mime = getMimeType(file.name)
+                    val docUri = android.provider.DocumentsContract.createDocument(
+                        contentResolver, treeUri, mime, newName
+                    ) ?: continue
+                    contentResolver.openOutputStream(docUri)?.use { out ->
+                        file.inputStream().use { it.copyTo(out) }
+                    }
+                    count++
+                } catch (e: Exception) {
+                    Log.e(TAG, "exportFilesToDisk: ${file.name} failed: ${e.message}")
+                }
+            }
+            withContext(Dispatchers.Main) { onDone(count) }
+        }
+    }
+
+    /**
+     * Удаляет выбранные файлы (встроенные пропускает).
+     * Возвращает количество удалённых.
+     */
+    fun deleteFilesFromBiblioteka(files: List<File>): Int {
+        var count = 0
+        for (file in files) {
+            if (_builtInBookNames.value.contains(file.name)) continue
+            try {
+                if (file.delete()) count++
+            } catch (e: Exception) {
+                Log.e(TAG, "deleteFilesFromBiblioteka: ${file.name} failed: ${e.message}")
+            }
+        }
+        return count
+    }
+
     fun readBookText(file: File): String {
         return try {
             if (file.exists()) file.readText() else ""
