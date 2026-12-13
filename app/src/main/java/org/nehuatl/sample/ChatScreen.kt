@@ -36,6 +36,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -9444,6 +9446,7 @@ private fun OrganizerEditorDialog(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BibliotekaDialog(
     viewModel: MainViewModel,
@@ -9475,8 +9478,34 @@ private fun BibliotekaDialog(
     val listState = rememberLazyListState()
     val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle(initialValue = false)
 
+    var videoFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var audioFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var imageFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var pendingDelete by remember { mutableStateOf<File?>(null) }
+
+    val addFilesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            coroutineScope.launch(Dispatchers.IO) {
+                uris.forEach { uri ->
+                    viewModel.copyFileToBiblioteka(uri)
+                }
+                withContext(Dispatchers.Main) {
+                    books = viewModel.listBibliotekaBooks()
+                    videoFiles = viewModel.listMediaFiles("видео")
+                    audioFiles = viewModel.listMediaFiles("аудио")
+                    imageFiles = viewModel.listMediaFiles("картинки")
+                }
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         books = viewModel.listBibliotekaBooks()
+        videoFiles = viewModel.listMediaFiles("видео")
+        audioFiles = viewModel.listMediaFiles("аудио")
+        imageFiles = viewModel.listMediaFiles("картинки")
     }
 
     LaunchedEffect(selectedBook) {
@@ -9698,6 +9727,31 @@ private fun BibliotekaDialog(
         }
     }
 
+    pendingDelete?.let { fileToDelete ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Удалить файл?", color = colors.text, fontSize = 15.sp) },
+            text = { Text(fileToDelete.name, color = colors.text, fontSize = 12.sp) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteFileFromBiblioteka(fileToDelete)
+                        books = viewModel.listBibliotekaBooks()
+                        videoFiles = viewModel.listMediaFiles("видео")
+                        audioFiles = viewModel.listMediaFiles("аудио")
+                        imageFiles = viewModel.listMediaFiles("картинки")
+                        pendingDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.background)
+                ) { Text("Удалить", color = colors.background) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Отмена", color = colors.accent) }
+            },
+            containerColor = colors.surfaceGray
+        )
+    }
+
     MaterialTheme(
         colorScheme = if (isDarkTheme) darkColorScheme() else lightColorScheme()
     ) {
@@ -9718,26 +9772,116 @@ private fun BibliotekaDialog(
             },
                         text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                        if (selectedBook == null) {
+                    if (selectedBook == null) {
                         LazyColumn(modifier = Modifier.fillMaxWidth().height(400.dp)) {
-                            items(books) { file ->
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 4.dp)
-                                        .clickable { selectedBook = file; selectedPdfFile = if (file.name.endsWith(".pdf", true)) file else null },
-                                    colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(
-                                        text = file.nameWithoutExtension,
-                                        color = colors.text,
-                                        fontSize = 13.sp,
-                                        modifier = Modifier.padding(12.dp)
-                                    )
+                            if (books.isNotEmpty()) {
+                                item {
+                                    Text("📚 Книги", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                }
+                                items(books) { file ->
+                                    val isBuiltIn = viewModel.getBuiltInBookNames().contains(file.name)
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp)
+                                            .combinedClickable(
+                                                onClick = {
+                                                    selectedBook = file
+                                                    selectedPdfFile = if (file.name.endsWith(".pdf", true)) file else null
+                                                },
+                                                onLongClick = {
+                                                    if (!isBuiltIn) pendingDelete = file
+                                                }
+                                            ),
+                                        colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(
+                                            text = file.nameWithoutExtension,
+                                            color = colors.text,
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (videoFiles.isNotEmpty()) {
+                                item {
+                                    Text("🎬 Видео", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                }
+                                items(videoFiles) { file ->
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp)
+                                            .combinedClickable(
+                                                onClick = { viewModel.openFileWithExternalApp(context, file) },
+                                                onLongClick = { pendingDelete = file }
+                                            ),
+                                        colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(
+                                            text = file.nameWithoutExtension,
+                                            color = colors.text,
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (audioFiles.isNotEmpty()) {
+                                item {
+                                    Text("🎵 Аудио", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                }
+                                items(audioFiles) { file ->
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp)
+                                            .combinedClickable(
+                                                onClick = { viewModel.openFileWithExternalApp(context, file) },
+                                                onLongClick = { pendingDelete = file }
+                                            ),
+                                        colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(
+                                            text = file.nameWithoutExtension,
+                                            color = colors.text,
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (imageFiles.isNotEmpty()) {
+                                item {
+                                    Text("🖼 Картинки", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                }
+                                items(imageFiles) { file ->
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp)
+                                            .combinedClickable(
+                                                onClick = { viewModel.openFileWithExternalApp(context, file) },
+                                                onLongClick = { pendingDelete = file }
+                                            ),
+                                        colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(
+                                            text = file.nameWithoutExtension,
+                                            color = colors.text,
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
                     } else if (selectedBook?.name?.endsWith(".pdf", ignoreCase = true) == true) {
                         // PDF-просмотр через собственный рендер (PdfRenderer + LazyColumn).
                         // Кнопки A−/A+ — сверху, вместо поля поиска (поиск по PDF не работает).
@@ -10051,6 +10195,20 @@ private fun BibliotekaDialog(
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                         ) {
                             Text("← Назад", color = colors.background, fontSize = 12.sp)
+                        }
+                    } else {
+                        Button(
+                            onClick = { addFilesLauncher.launch(arrayOf("*/*")) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = colors.background
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, colors.borderGray),
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) {
+                            Text("➕ Добавить", color = colors.background, fontSize = 12.sp)
                         }
                     }
                     Button(
