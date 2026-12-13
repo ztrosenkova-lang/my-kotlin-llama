@@ -37,6 +37,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.Checkbox
 import androidx.compose.ui.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -9482,6 +9483,21 @@ private fun BibliotekaDialog(
     var audioFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var imageFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var pendingDelete by remember { mutableStateOf<File?>(null) }
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedFiles by remember { mutableStateOf<Set<File>>(emptySet()) }
+    var pendingDeleteMultiple by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null && selectedFiles.isNotEmpty()) {
+            viewModel.exportFilesToDisk(context, treeUri, selectedFiles.toList()) { count ->
+                viewModel.appendSystemMessage("📤 Экспортировано файлов: $count")
+                isSelectionMode = false
+                selectedFiles = emptySet()
+            }
+        }
+    }
 
     val addFilesLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -9727,6 +9743,34 @@ private fun BibliotekaDialog(
         }
     }
 
+    if (pendingDeleteMultiple) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteMultiple = false },
+            title = { Text("Удалить выбранные файлы?", color = colors.text, fontSize = 15.sp) },
+            text = { Text("Будет удалено: ${selectedFiles.size} файл(ов).\nВстроенные книги пропущены.", color = colors.text, fontSize = 12.sp) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val deleted = viewModel.deleteFilesFromBiblioteka(selectedFiles.toList())
+                        viewModel.appendSystemMessage("🗑 Удалено файлов: $deleted")
+                        books = viewModel.listBibliotekaBooks()
+                        videoFiles = viewModel.listMediaFiles("видео")
+                        audioFiles = viewModel.listMediaFiles("аудио")
+                        imageFiles = viewModel.listMediaFiles("картинки")
+                        isSelectionMode = false
+                        selectedFiles = emptySet()
+                        pendingDeleteMultiple = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White)
+                ) { Text("Удалить", color = Color.White) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteMultiple = false }) { Text("Отмена", color = colors.accent) }
+            },
+            containerColor = colors.surfaceGray
+        )
+    }
+
     pendingDelete?.let { fileToDelete ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -9776,107 +9820,231 @@ private fun BibliotekaDialog(
                         LazyColumn(modifier = Modifier.fillMaxWidth().height(400.dp)) {
                             if (books.isNotEmpty()) {
                                 item {
-                                    Text("📚 Книги", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isSelectionMode) {
+                                            val allSelected = books.all { selectedFiles.contains(it) }
+                                            Checkbox(
+                                                checked = allSelected,
+                                                onCheckedChange = { checked ->
+                                                    selectedFiles = if (checked) selectedFiles + books else selectedFiles - books.toSet()
+                                                }
+                                            )
+                                        }
+                                        Text("📚 Книги", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                    }
                                 }
                                 items(books) { file ->
                                     val isBuiltIn = viewModel.getBuiltInBookNames().contains(file.name)
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp)
-                                            .combinedClickable(
-                                                onClick = {
-                                                    selectedBook = file
-                                                    selectedPdfFile = if (file.name.endsWith(".pdf", true)) file else null
-                                                },
-                                                onLongClick = {
-                                                    if (!isBuiltIn) pendingDelete = file
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isSelectionMode) {
+                                            Checkbox(
+                                                checked = selectedFiles.contains(file),
+                                                onCheckedChange = { checked ->
+                                                    selectedFiles = if (checked) selectedFiles + file else selectedFiles - file
                                                 }
-                                            ),
-                                        colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text(
-                                            text = file.nameWithoutExtension,
-                                            color = colors.text,
-                                            fontSize = 13.sp,
-                                            modifier = Modifier.padding(12.dp)
-                                        )
+                                            )
+                                        }
+                                        Card(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp)
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        if (isSelectionMode) {
+                                                            selectedFiles = if (selectedFiles.contains(file)) selectedFiles - file else selectedFiles + file
+                                                        } else {
+                                                            selectedBook = file
+                                                            selectedPdfFile = if (file.name.endsWith(".pdf", true)) file else null
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        if (!isBuiltIn && !isSelectionMode) {
+                                                            isSelectionMode = true
+                                                            selectedFiles = setOf(file)
+                                                        }
+                                                    }
+                                                ),
+                                            colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text(
+                                                text = file.nameWithoutExtension,
+                                                color = colors.text,
+                                                fontSize = 13.sp,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                             if (videoFiles.isNotEmpty()) {
                                 item {
-                                    Text("🎬 Видео", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isSelectionMode) {
+                                            val allSelected = videoFiles.all { selectedFiles.contains(it) }
+                                            Checkbox(
+                                                checked = allSelected,
+                                                onCheckedChange = { checked ->
+                                                    selectedFiles = if (checked) selectedFiles + videoFiles else selectedFiles - videoFiles.toSet()
+                                                }
+                                            )
+                                        }
+                                        Text("🎬 Видео", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                    }
                                 }
                                 items(videoFiles) { file ->
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp)
-                                            .combinedClickable(
-                                                onClick = { viewModel.openFileWithExternalApp(context, file) },
-                                                onLongClick = { pendingDelete = file }
-                                            ),
-                                        colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text(
-                                            text = file.nameWithoutExtension,
-                                            color = colors.text,
-                                            fontSize = 13.sp,
-                                            modifier = Modifier.padding(12.dp)
-                                        )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isSelectionMode) {
+                                            Checkbox(
+                                                checked = selectedFiles.contains(file),
+                                                onCheckedChange = { checked ->
+                                                    selectedFiles = if (checked) selectedFiles + file else selectedFiles - file
+                                                }
+                                            )
+                                        }
+                                        Card(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp)
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        if (isSelectionMode) {
+                                                            selectedFiles = if (selectedFiles.contains(file)) selectedFiles - file else selectedFiles + file
+                                                        } else {
+                                                            viewModel.openFileWithExternalApp(context, file)
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        if (!isSelectionMode) {
+                                                            isSelectionMode = true
+                                                            selectedFiles = setOf(file)
+                                                        }
+                                                    }
+                                                ),
+                                            colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text(
+                                                text = file.nameWithoutExtension,
+                                                color = colors.text,
+                                                fontSize = 13.sp,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                             if (audioFiles.isNotEmpty()) {
                                 item {
-                                    Text("🎵 Аудио", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isSelectionMode) {
+                                            val allSelected = audioFiles.all { selectedFiles.contains(it) }
+                                            Checkbox(
+                                                checked = allSelected,
+                                                onCheckedChange = { checked ->
+                                                    selectedFiles = if (checked) selectedFiles + audioFiles else selectedFiles - audioFiles.toSet()
+                                                }
+                                            )
+                                        }
+                                        Text("🎵 Аудио", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                    }
                                 }
                                 items(audioFiles) { file ->
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp)
-                                            .combinedClickable(
-                                                onClick = { viewModel.openFileWithExternalApp(context, file) },
-                                                onLongClick = { pendingDelete = file }
-                                            ),
-                                        colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text(
-                                            text = file.nameWithoutExtension,
-                                            color = colors.text,
-                                            fontSize = 13.sp,
-                                            modifier = Modifier.padding(12.dp)
-                                        )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isSelectionMode) {
+                                            Checkbox(
+                                                checked = selectedFiles.contains(file),
+                                                onCheckedChange = { checked ->
+                                                    selectedFiles = if (checked) selectedFiles + file else selectedFiles - file
+                                                }
+                                            )
+                                        }
+                                        Card(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp)
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        if (isSelectionMode) {
+                                                            selectedFiles = if (selectedFiles.contains(file)) selectedFiles - file else selectedFiles + file
+                                                        } else {
+                                                            viewModel.openFileWithExternalApp(context, file)
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        if (!isSelectionMode) {
+                                                            isSelectionMode = true
+                                                            selectedFiles = setOf(file)
+                                                        }
+                                                    }
+                                                ),
+                                            colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text(
+                                                text = file.nameWithoutExtension,
+                                                color = colors.text,
+                                                fontSize = 13.sp,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                             if (imageFiles.isNotEmpty()) {
                                 item {
-                                    Text("🖼 Картинки", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isSelectionMode) {
+                                            val allSelected = imageFiles.all { selectedFiles.contains(it) }
+                                            Checkbox(
+                                                checked = allSelected,
+                                                onCheckedChange = { checked ->
+                                                    selectedFiles = if (checked) selectedFiles + imageFiles else selectedFiles - imageFiles.toSet()
+                                                }
+                                            )
+                                        }
+                                        Text("🖼 Картинки", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                                    }
                                 }
                                 items(imageFiles) { file ->
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp)
-                                            .combinedClickable(
-                                                onClick = { viewModel.openFileWithExternalApp(context, file) },
-                                                onLongClick = { pendingDelete = file }
-                                            ),
-                                        colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text(
-                                            text = file.nameWithoutExtension,
-                                            color = colors.text,
-                                            fontSize = 13.sp,
-                                            modifier = Modifier.padding(12.dp)
-                                        )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isSelectionMode) {
+                                            Checkbox(
+                                                checked = selectedFiles.contains(file),
+                                                onCheckedChange = { checked ->
+                                                    selectedFiles = if (checked) selectedFiles + file else selectedFiles - file
+                                                }
+                                            )
+                                        }
+                                        Card(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp)
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        if (isSelectionMode) {
+                                                            selectedFiles = if (selectedFiles.contains(file)) selectedFiles - file else selectedFiles + file
+                                                        } else {
+                                                            viewModel.openFileWithExternalApp(context, file)
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        if (!isSelectionMode) {
+                                                            isSelectionMode = true
+                                                            selectedFiles = setOf(file)
+                                                        }
+                                                    }
+                                                ),
+                                            colors = CardDefaults.cardColors(containerColor = colors.surfaceGray),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text(
+                                                text = file.nameWithoutExtension,
+                                                color = colors.text,
+                                                fontSize = 13.sp,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -10172,6 +10340,54 @@ private fun BibliotekaDialog(
             confirmButton = {
                 if (selectedBook != null && selectedBook?.name?.endsWith(".txt", ignoreCase = true) == true) {
                     // Для txt-книги кнопки уже внутри Row — нижнюю не показываем
+                } else if (isSelectionMode) {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Выбрано: ${selectedFiles.size}",
+                            color = colors.text, fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Button(
+                                onClick = { viewModel.shareFiles(context, selectedFiles.toList()) },
+                                enabled = selectedFiles.isNotEmpty(),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.background),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, colors.borderGray),
+                                modifier = Modifier.weight(1f).height(38.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) { Text("📤 Quick Share", color = colors.background, fontSize = 11.sp) }
+                            Button(
+                                onClick = { exportLauncher.launch(null) },
+                                enabled = selectedFiles.isNotEmpty(),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.background),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, colors.borderGray),
+                                modifier = Modifier.weight(1f).height(38.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) { Text("💾 На диск", color = colors.background, fontSize = 11.sp) }
+                            Button(
+                                onClick = { pendingDeleteMultiple = true },
+                                enabled = selectedFiles.isNotEmpty(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, colors.borderGray),
+                                modifier = Modifier.weight(1f).height(38.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) { Text("❌ Удалить", color = Color.White, fontSize = 11.sp) }
+                        }
+                        Button(
+                            onClick = { isSelectionMode = false; selectedFiles = emptySet() },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.borderGray, contentColor = colors.text),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, colors.borderGray),
+                            modifier = Modifier.fillMaxWidth().height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) { Text("Отмена", color = colors.text, fontSize = 12.sp) }
+                    }
                 } else Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -10209,6 +10425,19 @@ private fun BibliotekaDialog(
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                         ) {
                             Text("➕ Добавить", color = colors.background, fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = { isSelectionMode = true; selectedFiles = emptySet() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = colors.background
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, colors.borderGray),
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) {
+                            Text("📤 Поделиться", color = colors.background, fontSize = 12.sp)
                         }
                     }
                     Button(
