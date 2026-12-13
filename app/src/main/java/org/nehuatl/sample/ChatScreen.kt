@@ -10050,7 +10050,6 @@ private fun BibliotekaDialog(
                                 }
                             }
                         }
-                    }
                     } else if (selectedBook?.name?.endsWith(".pdf", ignoreCase = true) == true) {
                         // PDF-просмотр через собственный рендер (PdfRenderer + LazyColumn).
                         // Кнопки A−/A+ — сверху, вместо поля поиска (поиск по PDF не работает).
