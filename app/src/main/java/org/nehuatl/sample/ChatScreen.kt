@@ -10436,7 +10436,7 @@ private fun BibliotekaDialog(
                             modifier = Modifier.weight(1f).height(38.dp),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                         ) {
-                            Text("📤 Поделиться", color = colors.background, fontSize = 12.sp)
+                            Text("Поделиться", color = colors.background, fontSize = 12.sp)
                         }
                     }
                     Button(
