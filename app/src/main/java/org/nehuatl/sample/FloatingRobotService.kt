@@ -172,20 +172,14 @@ class FloatingRobotService : LifecycleService() {
         }
 
         lifecycleScope.launch {
-            MainViewModel.instance?.avatarGrowSignal?.collect { grow ->
-                if (grow) {
-                    animateOverlayScale(target = 2.5f, moveToCenter = true)
-                    MainViewModel.instance?.clearAvatarSignal("grow")
-                }
+            MainViewModel.instance?.avatarGrowSignal?.collect {
+                animateOverlayScale(target = 2.5f, moveToCenter = true)
             }
         }
 
         lifecycleScope.launch {
-            MainViewModel.instance?.avatarShrinkSignal?.collect { shrink ->
-                if (shrink) {
-                    animateOverlayScale(target = 0.5f, moveToCenter = false)
-                    MainViewModel.instance?.clearAvatarSignal("shrink")
-                }
+            MainViewModel.instance?.avatarShrinkSignal?.collect {
+                animateOverlayScale(target = 0.5f, moveToCenter = false)
             }
         }
 
