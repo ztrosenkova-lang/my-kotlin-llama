@@ -340,8 +340,8 @@ fun ChatScreen(
     val avatarFlyHereSignal by viewModel.avatarFlyHereSignal.collectAsStateWithLifecycle(initialValue = false)
     val avatarGrowSignal by viewModel.avatarGrowSignal.collectAsStateWithLifecycle(initialValue = false)
     val avatarShrinkSignal by viewModel.avatarShrinkSignal.collectAsStateWithLifecycle(initialValue = false)
-    val avatarExitMatrixSignal by viewModel.avatarExitMatrixSignal.collectAsStateWithLifecycle(initialValue = false)
-    val avatarHideSignal by viewModel.avatarHideSignal.collectAsStateWithLifecycle(initialValue = false)
+    val avatarExitMatrixSignal by viewModel.avatarExitMatrixSignal.collectAsStateWithLifecycle(initialValue = 0)
+    val avatarHideSignal by viewModel.avatarHideSignal.collectAsStateWithLifecycle(initialValue = 0)
 
        // Единый Transition для всех цветов темы — плавная одновременная смена
     val themeTransition = updateTransition(
@@ -1173,22 +1173,20 @@ LaunchedEffect(isSpeaking) {
         }
     }
     LaunchedEffect(avatarExitMatrixSignal) {
-        if (avatarExitMatrixSignal) {
+        if (avatarExitMatrixSignal > 0) {
             if (!FloatingRobotService.isRunning) {
                 (context as? MainActivity)?.startFloatingWithPermissionCheck()
             }
-            viewModel.clearAvatarSignal("exitMatrix")
         }
     }
     LaunchedEffect(avatarHideSignal) {
-        if (avatarHideSignal) {
+        if (avatarHideSignal > 0) {
             if (FloatingRobotService.isRunning) {
                 val stopIntent = Intent(context, FloatingRobotService::class.java).apply {
                     action = FloatingRobotService.ACTION_STOP
                 }
                 context.startService(stopIntent)
             }
-            viewModel.clearAvatarSignal("hide")
         }
     }
 
