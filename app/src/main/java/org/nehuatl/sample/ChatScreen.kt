@@ -338,10 +338,9 @@ fun ChatScreen(
 
     val avatarFlyHomeSignal by viewModel.avatarFlyHomeSignal.collectAsStateWithLifecycle(initialValue = false)
     val avatarFlyHereSignal by viewModel.avatarFlyHereSignal.collectAsStateWithLifecycle(initialValue = false)
-    val avatarGrowSignal by viewModel.avatarGrowSignal.collectAsStateWithLifecycle(initialValue = false)
-    val avatarShrinkSignal by viewModel.avatarShrinkSignal.collectAsStateWithLifecycle(initialValue = false)
-    val avatarExitMatrixSignal by viewModel.avatarExitMatrixSignal.collectAsStateWithLifecycle(initialValue = 0)
-    val avatarHideSignal by viewModel.avatarHideSignal.collectAsStateWithLifecycle(initialValue = 0)
+    // avatarGrowSignal, avatarShrinkSignal, avatarExitMatrixSignal, avatarHideSignal —
+    // это SharedFlow<Unit> (одноразовые события). Они собираются через LaunchedEffect(Unit) { collect { ... } }
+    // в блоке ниже, а не через collectAsStateWithLifecycle.
 
        // Единый Transition для всех цветов темы — плавная одновременная смена
     val themeTransition = updateTransition(
@@ -1160,27 +1159,25 @@ LaunchedEffect(isSpeaking) {
             viewModel.clearAvatarSignal("flyHere")
         }
     }
-    LaunchedEffect(avatarGrowSignal) {
-        if (avatarGrowSignal) {
+    LaunchedEffect(Unit) {
+        viewModel.avatarGrowSignal.collect {
             growBigSignal = true
-            viewModel.clearAvatarSignal("grow")
         }
     }
-    LaunchedEffect(avatarShrinkSignal) {
-        if (avatarShrinkSignal) {
+    LaunchedEffect(Unit) {
+        viewModel.avatarShrinkSignal.collect {
             shrinkSmallSignal = true
-            viewModel.clearAvatarSignal("shrink")
         }
     }
-    LaunchedEffect(avatarExitMatrixSignal) {
-        if (avatarExitMatrixSignal > 0) {
+    LaunchedEffect(Unit) {
+        viewModel.avatarExitMatrixSignal.collect {
             if (!FloatingRobotService.isRunning) {
                 (context as? MainActivity)?.startFloatingWithPermissionCheck()
             }
         }
     }
-    LaunchedEffect(avatarHideSignal) {
-        if (avatarHideSignal > 0) {
+    LaunchedEffect(Unit) {
+        viewModel.avatarHideSignal.collect {
             if (FloatingRobotService.isRunning) {
                 val stopIntent = Intent(context, FloatingRobotService::class.java).apply {
                     action = FloatingRobotService.ACTION_STOP
