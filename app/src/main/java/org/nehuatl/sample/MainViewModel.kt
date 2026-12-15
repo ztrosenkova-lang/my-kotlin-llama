@@ -4932,11 +4932,10 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     val avatarGrowSignal: StateFlow<Boolean> = _avatarGrowSignal.asStateFlow()
     private val _avatarShrinkSignal = MutableStateFlow(false)
     val avatarShrinkSignal: StateFlow<Boolean> = _avatarShrinkSignal.asStateFlow()
-    private val _avatarExitMatrixSignal = MutableStateFlow(false)
-    val avatarExitMatrixSignal: StateFlow<Boolean> = _avatarExitMatrixSignal.asStateFlow()
-    private val _avatarHideSignal = MutableStateFlow(false)
-    val avatarHideSignal: StateFlow<Boolean> = _avatarHideSignal.asStateFlow()
-
+    private val _avatarExitMatrixSignal = MutableStateFlow(0)
+    val avatarExitMatrixSignal: StateFlow<Int> = _avatarExitMatrixSignal.asStateFlow()
+    private val _avatarHideSignal = MutableStateFlow(0)
+    val avatarHideSignal: StateFlow<Int> = _avatarHideSignal.asStateFlow()
     private val _openMediaPickerSignal = MutableStateFlow(false)
     val openMediaPickerSignal: StateFlow<Boolean> = _openMediaPickerSignal.asStateFlow()
 
@@ -4947,9 +4946,9 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     fun triggerAvatarFlyHere() { _avatarFlyHereSignal.value = true }
     fun triggerAvatarGrow() { _avatarGrowSignal.value = true }
     fun triggerAvatarShrink() { _avatarShrinkSignal.value = true }
-    fun triggerAvatarExitMatrix() { _avatarExitMatrixSignal.value = true }
+    fun triggerAvatarExitMatrix() { _avatarExitMatrixSignal.value = _avatarExitMatrixSignal.value + 1 }
     fun triggerAvatarHide() {
-        _avatarHideSignal.value = true
+        _avatarHideSignal.value = _avatarHideSignal.value + 1
         // Из overlay сигнал в ChatScreen не доходит — шлём ACTION_STOP напрямую
         try {
             val ctx = getApplication<Application>()
@@ -4962,15 +4961,15 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             Log.w(TAG, "triggerAvatarHide: не удалось остановить сервис: ${e.message}")
         }
     }
-
     fun clearAvatarSignal(signal: String) {
         when (signal) {
             "flyHome" -> _avatarFlyHomeSignal.value = false
             "flyHere" -> _avatarFlyHereSignal.value = false
             "grow" -> _avatarGrowSignal.value = false
             "shrink" -> _avatarShrinkSignal.value = false
-            "exitMatrix" -> _avatarExitMatrixSignal.value = false
-            "hide" -> _avatarHideSignal.value = false
+            // exitMatrix и hide — счётчики, сбрасывать не нужно.
+            "exitMatrix" -> {}
+            "hide" -> {}
         }
     }
 
