@@ -4928,14 +4928,14 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     val avatarFlyHomeSignal: StateFlow<Boolean> = _avatarFlyHomeSignal.asStateFlow()
     private val _avatarFlyHereSignal = MutableStateFlow(false)
     val avatarFlyHereSignal: StateFlow<Boolean> = _avatarFlyHereSignal.asStateFlow()
-    private val _avatarGrowSignal = MutableStateFlow(false)
-    val avatarGrowSignal: StateFlow<Boolean> = _avatarGrowSignal.asStateFlow()
-    private val _avatarShrinkSignal = MutableStateFlow(false)
-    val avatarShrinkSignal: StateFlow<Boolean> = _avatarShrinkSignal.asStateFlow()
-    private val _avatarExitMatrixSignal = MutableStateFlow(0)
-    val avatarExitMatrixSignal: StateFlow<Int> = _avatarExitMatrixSignal.asStateFlow()
-    private val _avatarHideSignal = MutableStateFlow(0)
-    val avatarHideSignal: StateFlow<Int> = _avatarHideSignal.asStateFlow()
+    private val _avatarGrowSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val avatarGrowSignal: SharedFlow<Unit> = _avatarGrowSignal.asSharedFlow()
+    private val _avatarShrinkSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val avatarShrinkSignal: SharedFlow<Unit> = _avatarShrinkSignal.asSharedFlow()
+    private val _avatarExitMatrixSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val avatarExitMatrixSignal: SharedFlow<Unit> = _avatarExitMatrixSignal.asSharedFlow()
+    private val _avatarHideSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val avatarHideSignal: SharedFlow<Unit> = _avatarHideSignal.asSharedFlow()
     private val _openMediaPickerSignal = MutableStateFlow(false)
     val openMediaPickerSignal: StateFlow<Boolean> = _openMediaPickerSignal.asStateFlow()
 
@@ -4944,11 +4944,11 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
     fun triggerAvatarFlyHome() { _avatarFlyHomeSignal.value = true }
     fun triggerAvatarFlyHere() { _avatarFlyHereSignal.value = true }
-    fun triggerAvatarGrow() { _avatarGrowSignal.value = true }
-    fun triggerAvatarShrink() { _avatarShrinkSignal.value = true }
-    fun triggerAvatarExitMatrix() { _avatarExitMatrixSignal.value = _avatarExitMatrixSignal.value + 1 }
+    fun triggerAvatarGrow() { _avatarGrowSignal.tryEmit(Unit) }
+    fun triggerAvatarShrink() { _avatarShrinkSignal.tryEmit(Unit) }
+    fun triggerAvatarExitMatrix() { _avatarExitMatrixSignal.tryEmit(Unit) }
     fun triggerAvatarHide() {
-        _avatarHideSignal.value = _avatarHideSignal.value + 1
+        _avatarHideSignal.tryEmit(Unit)
         // Из overlay сигнал в ChatScreen не доходит — шлём ACTION_STOP напрямую
         try {
             val ctx = getApplication<Application>()
@@ -4965,9 +4965,9 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         when (signal) {
             "flyHome" -> _avatarFlyHomeSignal.value = false
             "flyHere" -> _avatarFlyHereSignal.value = false
-            "grow" -> _avatarGrowSignal.value = false
-            "shrink" -> _avatarShrinkSignal.value = false
-            // exitMatrix и hide — счётчики, сбрасывать не нужно.
+            // grow, shrink, exitMatrix, hide — SharedFlow, сбрасывать не нужно.
+            "grow" -> {}
+            "shrink" -> {}
             "exitMatrix" -> {}
             "hide" -> {}
         }
