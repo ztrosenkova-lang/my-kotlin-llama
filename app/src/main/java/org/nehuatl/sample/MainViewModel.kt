@@ -4939,7 +4939,28 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     private val _openMediaPickerSignal = MutableStateFlow(false)
     val openMediaPickerSignal: StateFlow<Boolean> = _openMediaPickerSignal.asStateFlow()
 
-    fun triggerOpenMediaPicker() { _openMediaPickerSignal.value = true }
+    // Сигнал для оверлея: показывать диалог выбора медиа поверх робота.
+    // SharedFlow<Unit> — как exitMatrix/hide/grow/shrink, без булевых ключей.
+    private val _openMediaPickerOverlaySignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val openMediaPickerOverlaySignal: SharedFlow<Unit> = _openMediaPickerOverlaySignal.asSharedFlow()
+
+    // Путь к картинке, выбранной через MainActivity из оверлея.
+    // MainActivity сохраняет сюда, FloatingRobotService забирает и отправляет в модель.
+    private val _pendingImagePath = MutableStateFlow<String?>(null)
+    val pendingImagePath: StateFlow<String?> = _pendingImagePath.asStateFlow()
+
+    fun setPendingImagePath(path: String?) { _pendingImagePath.value = path }
+    fun clearPendingImagePath() { _pendingImagePath.value = null }
+
+    fun triggerOpenMediaPicker() {
+        if (FloatingRobotService.isRunning) {
+            // Аватар в оверлее — диалог показываем в оверлее
+            _openMediaPickerOverlaySignal.tryEmit(Unit)
+        } else {
+            // Аватар в приложении — как раньше
+            _openMediaPickerSignal.value = true
+        }
+    }
     fun clearOpenMediaPickerSignal() { _openMediaPickerSignal.value = false }
 
     fun triggerAvatarFlyHome() { _avatarFlyHomeSignal.value = true }
