@@ -715,8 +715,8 @@ class FloatingRobotService : LifecycleService() {
                                         } else {
                                             val command = text.trim().lowercase()
                                             when (command) {
-                                                "махни рукой" -> {
-                                                    if (innerVm.robotSkin.value == 2) innerVm.triggerRobotJump() else innerVm.triggerOverlayWave()
+                                                          "махни рукой" -> {
+                                                    if (innerVm.robotSkin.value == 2) innerVm.triggerRobotJump() else innerVm.triggerRobotGreeting()
                                                 }
                                                 "медуза" -> innerVm.setRobotSkin(2)
                                                 "робот" -> innerVm.setRobotSkin(1)
