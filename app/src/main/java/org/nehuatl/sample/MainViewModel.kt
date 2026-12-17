@@ -771,9 +771,10 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         _overlayListening.value = listening
     }
 
-           // Сигнал «привет» — для робота 1 (машет рукой сам)
-    private val _robotGreetingSignal = MutableStateFlow(false)
-    val robotGreetingSignal: StateFlow<Boolean> = _robotGreetingSignal.asStateFlow()
+    // Сигнал «привет» — для робота 1 и робота 2 (машут двумя руками).
+    // SharedFlow<Unit> — как exitMatrix/hide/grow/shrink, без булевых ключей.
+    private val _robotGreetingSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val robotGreetingSignal: SharedFlow<Unit> = _robotGreetingSignal.asSharedFlow()
 
     // Сигнал «прыжок» — включается при свайпе вверх по роботу.
     // Читается роботом 1 и роботом 2. Авто-сброс через 1200 мс.
@@ -790,12 +791,8 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     private val _robotAutoAnimation = MutableStateFlow(0)
     val robotAutoAnimation: StateFlow<Int> = _robotAutoAnimation.asStateFlow()
 
-        fun triggerRobotGreeting() {
-        _robotGreetingSignal.value = true
-        scope.launch {
-            delay(2500)
-            _robotGreetingSignal.value = false
-        }
+    fun triggerRobotGreeting() {
+        _robotGreetingSignal.tryEmit(Unit)
     }
 
     fun triggerRobotJump() {
@@ -4896,7 +4893,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 if (_robotSkin.value == 2) {
                     triggerRobotJump()
                 } else {
-                    triggerOverlayWave()
+                    triggerRobotGreeting()
                 }
             }
             "лети домой" -> triggerAvatarFlyHome()
