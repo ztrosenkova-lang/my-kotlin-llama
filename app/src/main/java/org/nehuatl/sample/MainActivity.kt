@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-        private val imagePickerLauncher = registerForActivityResult(
+    private val imagePickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri?.let {
@@ -88,16 +88,31 @@ class MainActivity : ComponentActivity() {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
             imagePath = it.toString()
+            appViewModel?.setPendingImagePath(imagePath)
+        }
+    }
+
+    private val pdfPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            contentResolver.takePersistableUriPermission(
+                it,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+            imagePath = it.toString()
+            appViewModel?.setPendingImagePath(imagePath)
         }
     }
 
        
 
-        private val cameraLauncher = registerForActivityResult(
+    private val cameraLauncher = registerForActivityResult(
         ActivityResultContracts.TakePicture()
     ) { success ->
         if (success && pendingCameraFile != null) {
             imagePath = Uri.fromFile(pendingCameraFile).toString()
+            appViewModel?.setPendingImagePath(imagePath)
         }
     }
 
@@ -726,9 +741,45 @@ fun clearSelectedModelAndMmproj() {
 
         checkPasswordAndProceed()
     }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePickMediaIntent(intent)
+    }
 
-                     override fun onResume() {
+    private fun handlePickMediaIntent(intent: Intent?) {
+        val pickMedia = intent?.getStringExtra("EXTRA_PICK_MEDIA") ?: return
+        // Обрабатываем только один раз
+        intent.removeExtra("EXTRA_PICK_MEDIA")
+
+        when (pickMedia) {
+            "gallery" -> {
+                imagePickerLauncher.launch(arrayOf("image/*"))
+            }
+            "camera" -> {
+                val file = File(cacheDir, "camera_${System.currentTimeMillis()}.jpg")
+                pendingCameraFile = file
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    this@MainActivity,
+                    "$packageName.fileprovider",
+                    file
+                )
+                cameraLauncher.launch(uri)
+            }
+            "pdf" -> {
+                // PDF — через OpenDocument с MIME application/pdf
+                // Используем тот же imagePickerLauncher? Нет — нужен отдельный.
+                // Пока используем pdfPickerLauncher (см. ниже).
+                pdfPickerLauncher.launch(arrayOf("application/pdf"))
+            }
+        }
+    }
+    override fun onResume() {
         super.onResume()
+
+        // Если приложение поднято с EXTRA_PICK_MEDIA (из оверлея) —
+        // обрабатываем (на случай, если onNewIntent не сработал).
+        handlePickMediaIntent(intent)
 
         // Приложение на переднем плане — онлайн (независимо от мессенджера)
         FirebaseChatManager.init()
