@@ -211,7 +211,7 @@ data class AppColors(
     val gradBottom: Color
 )
 
-private val LightColors = AppColors(
+internal val LightColors = AppColors(
     background = Color(0xFFFFFFFF),
     surfaceGray = Color(0xFFF1F3F5),
     borderGray = Color(0xFFCED4DA),
@@ -225,7 +225,7 @@ private val LightColors = AppColors(
     gradBottom = Color(0xFFF0E0B8)
 )
 
-private val DarkColors = AppColors(
+internal val DarkColors = AppColors(
     background = Color(0xFF121212),
     surfaceGray = Color(0xFF1E1E1E),
     borderGray = Color(0xFF3A3A3A),
