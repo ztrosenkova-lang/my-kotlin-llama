@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import android.content.Intent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,65 @@ fun RobotOverlayContent(
             delay(2500)
             localWave = false
         }
+    }
+
+    // ========== ДИАЛОГ ВЫБОРА МЕДИА В ОВЕРЛЕЕ ==========
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showMediaPicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.openMediaPickerOverlaySignal.collect {
+            showMediaPicker = true
+        }
+    }
+
+    // Забираем путь к картинке, выбранной через MainActivity,
+    // и сразу отправляем в модель (без кнопки «отправить»).
+    LaunchedEffect(Unit) {
+        viewModel.pendingImagePath.collect { path ->
+            if (path != null) {
+                viewModel.clearPendingImagePath()
+                if (!viewModel.isCompressing.value && !viewModel.isSpeaking.value) {
+                    viewModel.sendUserMessage("", path)
+                } else {
+                    // Модель занята — откладываем на 1.5 сек и пробуем снова
+                    delay(1500)
+                    viewModel.sendUserMessage("", path)
+                }
+            }
+        }
+    }
+
+    if (showMediaPicker) {
+        MediaPickerDialog(
+            onPickGallery = {
+                showMediaPicker = false
+                val intent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra("EXTRA_PICK_MEDIA", "gallery")
+                }
+                context.startActivity(intent)
+            },
+            onTakePhoto = {
+                showMediaPicker = false
+                val intent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra("EXTRA_PICK_MEDIA", "camera")
+                }
+                context.startActivity(intent)
+            },
+            onPickPdf = {
+                showMediaPicker = false
+                val intent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra("EXTRA_PICK_MEDIA", "pdf")
+                }
+                context.startActivity(intent)
+            },
+            onDismiss = { showMediaPicker = false },
+            colors = LocalAppColors.current,
+            isDarkTheme = false
+        )
     }
                    Box(
         modifier = Modifier
