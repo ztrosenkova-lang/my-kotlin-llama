@@ -47,6 +47,7 @@ fun RobotOverlayContent(
     val overlayRobotScale by viewModel.overlayRobotScale.collectAsStateWithLifecycle(initialValue = 1.0f)
     val overlayGravityRotation by viewModel.overlayGravityRotation.collectAsStateWithLifecycle(initialValue = 0f)
     val hasUnreadMessages by viewModel.hasUnreadMessages.collectAsStateWithLifecycle(initialValue = false)
+    val isDarkTheme by viewModel.isDarkTheme.collectAsStateWithLifecycle(initialValue = false)
 
     val isThinking = state is GenerationState.Generating ||
                      cloudState is CloudAIState.Generating
@@ -123,8 +124,8 @@ fun RobotOverlayContent(
                 context.startActivity(intent)
             },
             onDismiss = { showMediaPicker = false },
-            colors = LocalAppColors.current,
-            isDarkTheme = false
+colors = if (viewModel.isDarkTheme.value) DarkColors else LightColors,
+                  isDarkTheme = isDarkTheme
         )
     }
                    Box(
