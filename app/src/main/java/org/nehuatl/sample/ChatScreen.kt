@@ -11741,7 +11741,7 @@ private fun PromptInput(
 }
 
 @Composable
-private fun MediaPickerDialog(
+internal fun MediaPickerDialog(
     onPickGallery: () -> Unit,
     onTakePhoto: () -> Unit,
     onPickPdf: () -> Unit,
