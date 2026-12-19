@@ -154,14 +154,22 @@ object FirebaseChatManager {
         ))
     }
 
-    fun listenPublicMessages(onMessage: (ChatMessageItem) -> Unit): ChildEventListener {
+    fun listenPublicMessages(
+        onMessage: (ChatMessageItem) -> Unit,
+        onMessageChanged: (ChatMessageItem) -> Unit = {},
+        onMessageRemoved: (String) -> Unit = {}
+    ): ChildEventListener {
         val listener = object : ChildEventListener {
             override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
                 val item = parseMessage(snapshot) ?: return
                 onMessage(item)
             }
-            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {}
-            override fun onChildRemoved(snapshot: DataSnapshot) {}
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {
+                parseMessage(snapshot)?.let { onMessageChanged(it) }
+            }
+            override fun onChildRemoved(snapshot: DataSnapshot) {
+                snapshot.key?.let { onMessageRemoved(it) }
+            }
             override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
             override fun onCancelled(error: DatabaseError) { Log.e(TAG, "public listen: ${error.message}") }
         }
@@ -207,7 +215,12 @@ object FirebaseChatManager {
         ))
     }
 
-    fun listenPrivateMessages(otherUid: String, onMessage: (ChatMessageItem) -> Unit): ChildEventListener {
+    fun listenPrivateMessages(
+        otherUid: String,
+        onMessage: (ChatMessageItem) -> Unit,
+        onMessageChanged: (ChatMessageItem) -> Unit = {},
+        onMessageRemoved: (String) -> Unit = {}
+    ): ChildEventListener {
         val myUid = getMyUid() ?: return object : ChildEventListener {
             override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {}
             override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {}
@@ -220,8 +233,12 @@ object FirebaseChatManager {
                 val item = parseMessage(snapshot) ?: return
                 onMessage(item)
             }
-            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {}
-            override fun onChildRemoved(snapshot: DataSnapshot) {}
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {
+                parseMessage(snapshot)?.let { onMessageChanged(it) }
+            }
+            override fun onChildRemoved(snapshot: DataSnapshot) {
+                snapshot.key?.let { onMessageRemoved(it) }
+            }
             override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
             override fun onCancelled(error: DatabaseError) { Log.e(TAG, "private listen: ${error.message}") }
         }
@@ -246,6 +263,38 @@ object FirebaseChatManager {
         privateListeners.keys.toList().forEach { removePrivateListener(it) }
     }
 
+        // ========== УДАЛЕНИЕ И ОБНОВЛЕНИЕ СООБЩЕНИЙ ==========
+
+    /**
+     * Удаляет сообщение. Проверяет, что сообщение принадлежит текущему пользователю.
+     * isPublic = true — общий чат, false — личный.
+     */
+    fun deleteMessage(messageId: String, otherUid: String, isPublic: Boolean, senderId: String) {
+        val myUid = getMyUid() ?: return
+        if (senderId != myUid) return  // чужое не удаляем
+        if (isPublic) {
+            database.child("public_messages").child(messageId).removeValue()
+        } else {
+            database.child("user_messages").child(myUid).child(otherUid).child(messageId).removeValue()
+            database.child("user_messages").child(otherUid).child(myUid).child(messageId).removeValue()
+        }
+    }
+
+    /**
+     * Обновляет текст сообщения. Проверяет, что сообщение принадлежит текущему пользователю.
+     * isPublic = true — общий чат, false — личный.
+     */
+    fun updateMessage(messageId: String, otherUid: String, newText: String, isPublic: Boolean, senderId: String) {
+        val myUid = getMyUid() ?: return
+        if (senderId != myUid) return  // чужое не меняем
+        if (isPublic) {
+            database.child("public_messages").child(messageId).child("text").setValue(newText)
+        } else {
+            database.child("user_messages").child(myUid).child(otherUid).child(messageId).child("text").setValue(newText)
+            database.child("user_messages").child(otherUid).child(myUid).child(messageId).child("text").setValue(newText)
+        }
+    }
+    
     // ========== КАРТИНКИ ==========
 
     fun uploadImage(uri: Uri, onResult: (String?) -> Unit) {
