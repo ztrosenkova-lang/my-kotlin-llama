@@ -13,6 +13,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -561,6 +563,14 @@ private fun ChatConversation(
     var input by remember { mutableStateOf("") }
     var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
     var otherTyping by remember { mutableStateOf(false) }
+
+    // Меню «⋮» — какое сообщение выбрано (id)
+    var actionMenuMessage by remember { mutableStateOf<ChatMessageItem?>(null) }
+    // Диалог редактирования
+    var editingMessage by remember { mutableStateOf<ChatMessageItem?>(null) }
+    var editingText by remember { mutableStateOf("") }
+    // Диалог удаления
+    var pendingDeleteMessage by remember { mutableStateOf<ChatMessageItem?>(null) }
     val listState = rememberLazyListState()
     val context = LocalContext.current
     val typingJob = remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -574,14 +584,32 @@ private fun ChatConversation(
 
     LaunchedEffect(otherUid) {
         messages = emptyList()
+        // Сброс состояний диалогов при смене чата
+        actionMenuMessage = null
+        editingMessage = null
+        pendingDeleteMessage = null
+
         if (otherUid == "PUBLIC") {
-            FirebaseChatManager.listenPublicMessages { item ->
-                messages = messages + item
-            }
+            FirebaseChatManager.listenPublicMessages(
+                onMessage = { item -> messages = messages + item },
+                onMessageChanged = { item ->
+                    messages = messages.map { if (it.id == item.id) item else it }
+                },
+                onMessageRemoved = { id ->
+                    messages = messages.filter { it.id != id }
+                }
+            )
         } else {
-            FirebaseChatManager.listenPrivateMessages(otherUid) { item ->
-                messages = messages + item
-            }
+            FirebaseChatManager.listenPrivateMessages(
+                otherUid = otherUid,
+                onMessage = { item -> messages = messages + item },
+                onMessageChanged = { item ->
+                    messages = messages.map { if (it.id == item.id) item else it }
+                },
+                onMessageRemoved = { id ->
+                    messages = messages.filter { it.id != id }
+                }
+            )
             val listener = FirebaseChatManager.listenTyping(otherUid) { typing ->
                 otherTyping = typing
             }
@@ -665,10 +693,32 @@ private fun ChatConversation(
                             Spacer(Modifier.height(4.dp))
                         }
                         if (msg.text.isNotBlank()) {
-                            Text(msg.text, color = colors.text, fontSize = 12.sp)
+                            SelectionContainer {
+                                Text(msg.text, color = colors.text, fontSize = 12.sp)
+                            }
                         }
-                        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(msg.timestamp))
-                        Text(time, color = colors.text.copy(alpha = 0.4f), fontSize = 8.sp, modifier = Modifier.align(Alignment.End))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(msg.timestamp))
+                            Text(
+                                time,
+                                color = colors.text.copy(alpha = 0.4f),
+                                fontSize = 8.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isMine) {
+                                Text(
+                                    text = "⋮",
+                                    color = colors.accent,
+                                    fontSize = 16.sp,
+                                    modifier = Modifier
+                                        .clickable { actionMenuMessage = msg }
+                                        .padding(horizontal = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -757,5 +807,118 @@ private fun ChatConversation(
                 Icon(Icons.Default.ArrowUpward, "Отправить", tint = colors.accent)
             }
         }
+    }
+
+    // ===== МЕНЮ «⋮» ДЛЯ СВОЕГО СООБЩЕНИЯ =====
+    actionMenuMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { actionMenuMessage = null },
+            title = { Text("Сообщение", color = colors.text, fontSize = 14.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            editingMessage = msg
+                            editingText = msg.text
+                            actionMenuMessage = null
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("✏️ Редактировать", color = colors.accent) }
+                    TextButton(
+                        onClick = {
+                            pendingDeleteMessage = msg
+                            actionMenuMessage = null
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("🗑 Удалить", color = Color(0xFFD32F2F)) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { actionMenuMessage = null }) {
+                    Text("Отмена", color = colors.text)
+                }
+            },
+            containerColor = colors.surfaceGray
+        )
+    }
+
+    // ===== ДИАЛОГ РЕДАКТИРОВАНИЯ =====
+    editingMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { editingMessage = null },
+            title = { Text("Редактировать сообщение", color = colors.text, fontSize = 14.sp) },
+            text = {
+                OutlinedTextField(
+                    value = editingText,
+                    onValueChange = { editingText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 5,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = colors.text,
+                        unfocusedTextColor = colors.text,
+                        focusedContainerColor = colors.surfaceGray,
+                        unfocusedContainerColor = colors.surfaceGray,
+                        focusedBorderColor = colors.accent,
+                        unfocusedBorderColor = colors.borderGray,
+                        cursorColor = colors.accent
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (editingText.isNotBlank() && editingText != msg.text) {
+                            FirebaseChatManager.updateMessage(
+                                messageId = msg.id,
+                                otherUid = otherUid,
+                                newText = editingText,
+                                isPublic = otherUid == "PUBLIC",
+                                senderId = msg.senderId
+                            )
+                            messages = messages.map { if (it.id == msg.id) it.copy(text = editingText) else it }
+                        }
+                        editingMessage = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                ) { Text("Сохранить", color = colors.background) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingMessage = null }) {
+                    Text("Отмена", color = colors.accent)
+                }
+            },
+            containerColor = colors.surfaceGray
+        )
+    }
+
+    // ===== ДИАЛОГ УДАЛЕНИЯ =====
+    pendingDeleteMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteMessage = null },
+            title = { Text("Удалить сообщение?", color = colors.text, fontSize = 14.sp) },
+            text = { Text("Сообщение будет удалено у всех участников чата.", color = colors.text, fontSize = 12.sp) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        FirebaseChatManager.deleteMessage(
+                            messageId = msg.id,
+                            otherUid = otherUid,
+                            isPublic = otherUid == "PUBLIC",
+                            senderId = msg.senderId
+                        )
+                        messages = messages.filter { it.id != msg.id }
+                        pendingDeleteMessage = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                ) { Text("Удалить", color = Color.White) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteMessage = null }) {
+                    Text("Отмена", color = colors.accent)
+                }
+            },
+            containerColor = colors.surfaceGray
+        )
     }
 }
