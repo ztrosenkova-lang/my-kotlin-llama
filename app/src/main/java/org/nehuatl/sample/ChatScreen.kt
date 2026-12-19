@@ -321,7 +321,7 @@ fun ChatScreen(
     val organizerEntries by viewModel.organizerEntries.collectAsStateWithLifecycle(initialValue = emptyList())
     val hasActiveAlarm = organizerEntries.isNotEmpty()
     val speakStartTrigger by viewModel.speakStartTrigger.collectAsStateWithLifecycle(initialValue = false)
-    val robotGreetingSignal by viewModel.robotGreetingSignal.collectAsStateWithLifecycle(initialValue = false)
+    // robotGreetingSignal — SharedFlow<Unit>, собирается через LaunchedEffect(Unit) { collect { ... } } ниже
     val robotAutoAnimation by viewModel.robotAutoAnimation.collectAsStateWithLifecycle(initialValue = 0)
     val robotJumpSignal by viewModel.robotJumpSignal.collectAsStateWithLifecycle(initialValue = false)
     val pendingTextToPrint by viewModel.pendingTextToPrint.collectAsStateWithLifecycle(initialValue = "")
@@ -1195,6 +1195,17 @@ LaunchedEffect(isSpeaking) {
         }
     }
 
+    // Сигнал «привет» — SharedFlow<Unit>. Собираем через collect,
+    // чтобы робот 1 махал двумя руками при [махни рукой] от модели.
+    var robotGreetingWave by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        viewModel.robotGreetingSignal.collect {
+            robotGreetingWave = true
+            delay(2500)
+            robotGreetingWave = false
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -1870,7 +1881,7 @@ LaunchedEffect(isSpeaking) {
                         isSpeaking = isSpeaking,
                         isThinking = state is GenerationState.Generating || cloudState is CloudAIState.Generating,
                         isIdle = !isSpeaking && state !is GenerationState.Generating && cloudState !is CloudAIState.Generating,
-                        shouldWave = waveSignal || robotGreetingSignal,
+                        shouldWave = waveSignal || robotGreetingWave,
                         isAiReady = isModelLoaded || (cloudState is CloudAIState.Ready),
                         isSmartMode = isSmartMode,
                         headTilt = headTiltTarget,
