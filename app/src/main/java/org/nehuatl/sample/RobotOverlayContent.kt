@@ -31,7 +31,7 @@ fun RobotOverlayContent(
     val waveCounter by viewModel.overlayWaveCounter.collectAsStateWithLifecycle(initialValue = 0)
     val isSmartMode by viewModel.isSmartMode.collectAsStateWithLifecycle(initialValue = false)
     val robotSkin by viewModel.robotSkin.collectAsStateWithLifecycle(initialValue = 1)
-    val robotGreetingSignal by viewModel.robotGreetingSignal.collectAsStateWithLifecycle(initialValue = false)
+    // robotGreetingSignal — SharedFlow<Unit>, собирается через LaunchedEffect(Unit) { collect { ... } } ниже
     val overlayListening by viewModel.overlayListening.collectAsStateWithLifecycle(initialValue = false)
     val overlayHeadTilt by viewModel.overlayHeadTilt.collectAsStateWithLifecycle(initialValue = 0f)
     val overlayHeadNod by viewModel.overlayHeadNod.collectAsStateWithLifecycle(initialValue = 0f)
@@ -67,6 +67,17 @@ fun RobotOverlayContent(
             localWave = false
         }
     }
+
+    // Сигнал «привет» — SharedFlow<Unit>. Собираем через collect,
+    // чтобы робот 2 махал двумя руками при [махни рукой] от модели.
+    var robotGreetingWave by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        viewModel.robotGreetingSignal.collect {
+            robotGreetingWave = true
+            delay(2500)
+            robotGreetingWave = false
+        }
+    }
                    Box(
         modifier = Modifier
             .width(290.dp * overlayRobotScale * 0.85f)
@@ -85,7 +96,7 @@ fun RobotOverlayContent(
             isIdle = isIdle,
             isListening = overlayListening,
             isNotificationGlow = isNotificationGlow,
-            shouldWave = localWave || robotGreetingSignal,
+            shouldWave = localWave || robotGreetingWave,
             isAiReady = isModelLoaded || (cloudState is CloudAIState.Ready),
             isSmartMode = isSmartMode,
             headTilt = overlayHeadTilt,
