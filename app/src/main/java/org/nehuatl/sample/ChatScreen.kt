@@ -10844,7 +10844,7 @@ private fun StatusBar(
         )
         VisionPhase.LOADING_VISION -> Triple(
             colors.accent.copy(alpha = 0.15f),
-            "🤖 Загружаю зрение (SmolVLM2)...",
+            "🤖 Загружаю зрение (Gemma 3 4B)...",
             true
         )
         VisionPhase.VISION_READY -> Triple(
