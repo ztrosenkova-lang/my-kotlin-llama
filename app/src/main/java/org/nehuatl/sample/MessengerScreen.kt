@@ -384,6 +384,7 @@ private fun MessengerContent(
                     otherUid = openedChatUid!!,
                     otherName = openedChatName ?: "",
                     colors = colors,
+                    isDarkTheme = isDarkTheme,
                     modifier = Modifier.weight(1f)
                 )
             } else {
@@ -557,6 +558,7 @@ private fun ChatConversation(
     otherUid: String,
     otherName: String,
     colors: AppColors,
+    isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
     var messages by remember { mutableStateOf<List<ChatMessageItem>>(emptyList()) }
@@ -815,22 +817,38 @@ private fun ChatConversation(
             onDismissRequest = { actionMenuMessage = null },
             title = { Text("Сообщение", color = colors.text, fontSize = 14.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
                         onClick = {
                             editingMessage = msg
                             editingText = msg.text
                             actionMenuMessage = null
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("✏️ Редактировать", color = colors.accent) }
-                    TextButton(
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.borderGray)
+                    ) {
+                        Text("Редактировать", color = Color.White, fontSize = 13.sp)
+                    }
+                    Button(
                         onClick = {
                             pendingDeleteMessage = msg
                             actionMenuMessage = null
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("🗑 Удалить", color = Color(0xFFD32F2F)) }
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, colors.borderGray)
+                    ) {
+                        Text("Удалить", color = Color.White, fontSize = 13.sp)
+                    }
                 }
             },
             confirmButton = {},
@@ -839,7 +857,17 @@ private fun ChatConversation(
                     Text("Отмена", color = colors.text)
                 }
             },
-            containerColor = colors.surfaceGray
+            containerColor = Color.Transparent,
+            modifier = Modifier.background(
+                brush = Brush.verticalGradient(
+                    colors = if (isDarkTheme) {
+                        listOf(Color(0xFF1A1A0F), Color(0xFF2A2A1A), Color(0xFF1A1A0F))
+                    } else {
+                        listOf(Color(0xFFFFF9DB), Color(0xFFFFFFFF))
+                    }
+                ),
+                shape = RoundedCornerShape(16.dp)
+            )
         )
     }
 
