@@ -2251,6 +2251,14 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             "zip" -> "application/zip"
             "epub" -> "application/epub+zip"
+            "djvu", "djv" -> "image/vnd.djvu"
+            "fb2" -> "application/x-fictionbook+xml"
+            "rtf" -> "application/rtf"
+            "odt" -> "application/vnd.oasis.opendocument.text"
+            "mobi" -> "application/x-mobipocket-ebook"
+            "azw", "azw3" -> "application/vnd.amazon.ebook"
+            "cbr" -> "application/x-cbr"
+            "cbz" -> "application/x-cbz"
             else -> "*/*"
         }
     }
