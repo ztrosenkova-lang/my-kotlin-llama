@@ -9482,6 +9482,7 @@ private fun BibliotekaDialog(
     var isPaused by remember { mutableStateOf(false) }
     var fontSizeSp by remember { mutableStateOf(12) }
     var inBookQuery by remember { mutableStateOf("") }
+    var librarySearchQuery by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle(initialValue = false)
 
@@ -9823,23 +9824,64 @@ private fun BibliotekaDialog(
                         text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (selectedBook == null) {
+                        // Поле поиска по названию (книги, видео, аудио, картинки)
+                        OutlinedTextField(
+                            value = librarySearchQuery,
+                            onValueChange = { librarySearchQuery = it },
+                            placeholder = {
+                                Text(
+                                    "Поиск по названию...",
+                                    color = colors.text.copy(alpha = 0.5f),
+                                    fontSize = 11.sp
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = colors.text,
+                                unfocusedTextColor = colors.text,
+                                focusedContainerColor = colors.surfaceGray,
+                                unfocusedContainerColor = colors.surfaceGray,
+                                focusedBorderColor = colors.accent,
+                                unfocusedBorderColor = colors.borderGray,
+                                cursorColor = colors.accent
+                            )
+                        )
+
+                        // Отфильтрованные списки по названию (без расширения)
+                        val query = librarySearchQuery.trim().lowercase()
+                        val filteredBooks = if (query.isEmpty()) books else books.filter {
+                            it.nameWithoutExtension.lowercase().contains(query)
+                        }
+                        val filteredVideo = if (query.isEmpty()) videoFiles else videoFiles.filter {
+                            it.nameWithoutExtension.lowercase().contains(query)
+                        }
+                        val filteredAudio = if (query.isEmpty()) audioFiles else audioFiles.filter {
+                            it.nameWithoutExtension.lowercase().contains(query)
+                        }
+                        val filteredImages = if (query.isEmpty()) imageFiles else imageFiles.filter {
+                            it.nameWithoutExtension.lowercase().contains(query)
+                        }
+
                         LazyColumn(modifier = Modifier.fillMaxWidth().height(400.dp)) {
-                            if (books.isNotEmpty()) {
+                            if (filteredBooks.isNotEmpty()) {
                                 item {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (isSelectionMode) {
-                                            val allSelected = books.all { selectedFiles.contains(it) }
+                                            val allSelected = filteredBooks.all { selectedFiles.contains(it) }
                                             Checkbox(
                                                 checked = allSelected,
                                                 onCheckedChange = { checked ->
-                                                    selectedFiles = if (checked) selectedFiles + books else selectedFiles - books.toSet()
+                                                    selectedFiles = if (checked) selectedFiles + filteredBooks else selectedFiles - filteredBooks.toSet()
                                                 }
                                             )
                                         }
                                         Text("📚 Книги", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
                                     }
                                 }
-                                items(books) { file ->
+                                items(filteredBooks) { file ->
                                     val isBuiltIn = viewModel.getBuiltInBookNames().contains(file.name)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (isSelectionMode) {
@@ -9883,22 +9925,22 @@ private fun BibliotekaDialog(
                                     }
                                 }
                             }
-                            if (videoFiles.isNotEmpty()) {
+                            if (filteredVideo.isNotEmpty()) {
                                 item {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (isSelectionMode) {
-                                            val allSelected = videoFiles.all { selectedFiles.contains(it) }
+                                            val allSelected = filteredVideo.all { selectedFiles.contains(it) }
                                             Checkbox(
                                                 checked = allSelected,
                                                 onCheckedChange = { checked ->
-                                                    selectedFiles = if (checked) selectedFiles + videoFiles else selectedFiles - videoFiles.toSet()
+                                                    selectedFiles = if (checked) selectedFiles + filteredVideo else selectedFiles - filteredVideo.toSet()
                                                 }
                                             )
                                         }
                                         Text("🎬 Видео", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
                                     }
                                 }
-                                items(videoFiles) { file ->
+                                items(filteredVideo) { file ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (isSelectionMode) {
                                             Checkbox(
@@ -9940,22 +9982,22 @@ private fun BibliotekaDialog(
                                     }
                                 }
                             }
-                            if (audioFiles.isNotEmpty()) {
+                            if (filteredAudio.isNotEmpty()) {
                                 item {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (isSelectionMode) {
-                                            val allSelected = audioFiles.all { selectedFiles.contains(it) }
+                                            val allSelected = filteredAudio.all { selectedFiles.contains(it) }
                                             Checkbox(
                                                 checked = allSelected,
                                                 onCheckedChange = { checked ->
-                                                    selectedFiles = if (checked) selectedFiles + audioFiles else selectedFiles - audioFiles.toSet()
+                                                    selectedFiles = if (checked) selectedFiles + filteredAudio else selectedFiles - filteredAudio.toSet()
                                                 }
                                             )
                                         }
                                         Text("🎵 Аудио", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
                                     }
                                 }
-                                items(audioFiles) { file ->
+                                items(filteredAudio) { file ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (isSelectionMode) {
                                             Checkbox(
@@ -9997,22 +10039,22 @@ private fun BibliotekaDialog(
                                     }
                                 }
                             }
-                            if (imageFiles.isNotEmpty()) {
+                            if (filteredImages.isNotEmpty()) {
                                 item {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (isSelectionMode) {
-                                            val allSelected = imageFiles.all { selectedFiles.contains(it) }
+                                            val allSelected = filteredImages.all { selectedFiles.contains(it) }
                                             Checkbox(
                                                 checked = allSelected,
                                                 onCheckedChange = { checked ->
-                                                    selectedFiles = if (checked) selectedFiles + imageFiles else selectedFiles - imageFiles.toSet()
+                                                    selectedFiles = if (checked) selectedFiles + filteredImages else selectedFiles - filteredImages.toSet()
                                                 }
                                             )
                                         }
                                         Text("🖼 Картинки", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
                                     }
                                 }
-                                items(imageFiles) { file ->
+                                items(filteredImages) { file ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (isSelectionMode) {
                                             Checkbox(
