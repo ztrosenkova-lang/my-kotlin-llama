@@ -9901,8 +9901,14 @@ private fun BibliotekaDialog(
                                                         if (isSelectionMode) {
                                                             selectedFiles = if (selectedFiles.contains(file)) selectedFiles - file else selectedFiles + file
                                                         } else {
-                                                            selectedBook = file
-                                                            selectedPdfFile = if (file.name.endsWith(".pdf", true)) file else null
+                                                            if (isBuiltIn) {
+                                                                // Встроенная книга — открываем внутри (PdfReaderView / текстовый просмотр)
+                                                                selectedBook = file
+                                                                selectedPdfFile = if (file.name.endsWith(".pdf", true)) file else null
+                                                            } else {
+                                                                // Добавленная книга — открываем внешним приложением (меню выбора)
+                                                                viewModel.openFileWithExternalApp(context, file)
+                                                            }
                                                         }
                                                     },
                                                     onLongClick = {
