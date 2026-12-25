@@ -654,7 +654,7 @@ fun ChatScreen(
         }
     }
 
-       LaunchedEffect(speakStartTrigger, pendingTextToPrint) {
+    LaunchedEffect(speakStartTrigger, pendingTextToPrint) {
         if (speakStartTrigger && pendingTextToPrint.isNotEmpty() && !pendingTextPrinted) {
             pendingTextPrinted = true
             // Печать финального текста началась — «Готовлю озвучку» больше не актуально.
@@ -667,14 +667,16 @@ fun ChatScreen(
                 delay(50)
             }
             viewModel.clearPendingText()
+            // Печать закончилась — сбрасываем флаг, чтобы следующее сообщение
+            // могло печататься (независимо от isSpeaking).
+            pendingTextPrinted = false
         }
     }
 
 LaunchedEffect(isSpeaking) {
-    if (!isSpeaking) {
-        pendingTextPrinted = false
-        // welcomeTextPrinted НЕ сбрасываем — приветствие печатается только один раз
-    }
+    // isSpeaking больше не сбрасывает pendingTextPrinted —
+    // печать идёт своим темпом (delay(50)), независимо от TTS.
+    // Сброс pendingTextPrinted — в конце цикла печати.
 }
 
     // Отслеживаем переход isThinking: true → false.
