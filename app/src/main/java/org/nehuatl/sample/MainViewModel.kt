@@ -781,6 +781,17 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
     private val _robotJumpSignal = MutableStateFlow(false)
     val robotJumpSignal: StateFlow<Boolean> = _robotJumpSignal.asStateFlow()
 
+    // Текущее состояние аватара — для системного промпта.
+    // Обновляется из ChatScreen при изменении положения робота.
+    private val _avatarState = MutableStateFlow("Аватар в приложении, на экране")
+    val avatarState: StateFlow<String> = _avatarState.asStateFlow()
+
+    fun setAvatarState(state: String) {
+        if (_avatarState.value != state) {
+            _avatarState.value = state
+        }
+    }
+
     // ========== АВТО-АНИМАЦИИ РОБОТОВ (раз в минуту, по циклу) ==========
     // 0 — нет анимации
     // 1 — махание правой рукой
@@ -3694,7 +3705,10 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 }
             }
 
-            if (avatarPromptEnabled) {
+                    if (avatarPromptEnabled) {
+                append("\n\n")
+                append("СОСТОЯНИЕ АВАТАРА СЕЙЧАС: ")
+                append(_avatarState.value)
                 append("\n\n")
                 append("""Ты — ИИ-ассистент с аватаром. Ты можешь управлять аватаром, добавляя в начало ответа ОДНУ из команд отдельной строкой.
 
@@ -4065,7 +4079,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         } else {
             val base = currentDateContext() + _systemPrompt.value
             if (avatarPromptEnabled) {
-                base + "\n\n" + AVATAR_PROMPT
+                base + "\n\nСОСТОЯНИЕ АВАТАРА СЕЙЧАС: " + _avatarState.value + "\n\n" + AVATAR_PROMPT
             } else {
                 base
             }
