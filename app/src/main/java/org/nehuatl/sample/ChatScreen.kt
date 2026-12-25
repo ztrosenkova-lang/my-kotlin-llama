@@ -1189,6 +1189,20 @@ LaunchedEffect(isSpeaking) {
         }
     }
 
+    // Обновляем состояние аватара для системного промпта.
+    // Модель будет знать, где робот, и не будет слать бессмысленные команды.
+    LaunchedEffect(robotIsLanded, robotOnOrbit, isFloatingRobotRunning) {
+        val state = when {
+            FloatingRobotService.isRunning -> "Аватар в оверлее (плавающий робот на рабочем столе)"
+            robotOnOrbit -> "Аватар на орбите (в шапке приложения, не на экране)"
+            robotIsLanded -> "Аватар в приложении, на экране"
+            robotIsFlyingHome -> "Аватар летит на орбиту"
+            robotIsFlyingHere -> "Аватар летит с орбиты на экран"
+            else -> "Аватар в приложении"
+        }
+        viewModel.setAvatarState(state)
+    }
+
     val openMediaPickerSignal by viewModel.openMediaPickerSignal.collectAsStateWithLifecycle(initialValue = false)
     LaunchedEffect(openMediaPickerSignal) {
         if (openMediaPickerSignal) {
