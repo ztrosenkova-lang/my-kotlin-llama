@@ -1968,222 +1968,6 @@ LaunchedEffect(isSpeaking) {
 }
 
 @Composable
-private fun VoiceWaveAnimation(
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    val infiniteTransition = rememberInfiniteTransition()
-
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 4f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 800,
-                easing = LinearEasing
-            )
-        )
-    )
-
-    val speechTime by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 2f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 1800,
-                easing = LinearEasing
-            ),
-            repeatMode = RepeatMode.Restart
-        )
-    )
-
-    val rawMouthOpen = (
-        sin(speechTime * 2.3f) * 0.5f +
-        sin(speechTime * 5.7f) * 0.3f +
-        sin(speechTime * 11.3f) * 0.2f
-    )
-    val mouthOpen = 0.15f + 0.85f * abs(rawMouthOpen)
-
-    Canvas(modifier = modifier) {
-        val width = size.width
-        val height = size.height
-        val midY = height / 2
-        val maxAmplitude = height * 0.48f
-        val currentAmplitude = maxAmplitude * mouthOpen
-
-        val paddingPx = 11.3f
-        val gridLeft = paddingPx
-        val gridRight = width - paddingPx
-        val gridTop = paddingPx
-        val gridBottom = height - paddingPx
-        val gridWidth = gridRight - gridLeft
-        val gridHeight = gridBottom - gridTop
-
-        val cornerRadius = 16f
-        val borderColor = Color(0xFF9E9E9E)
-        val borderWidth = 2f
-
-        drawRoundRect(
-            color = Color.Transparent,
-            topLeft = Offset(gridLeft, gridTop),
-            size = androidx.compose.ui.geometry.Size(gridWidth, gridHeight),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(cornerRadius, cornerRadius),
-            style = Stroke(width = borderWidth)
-        )
-
-        val cellSize = 12f
-        val gridColor = Color(0xFFBDBDBD)
-        val gridLineWidth = 1f
-
-        var gridX = gridLeft + cellSize
-        while (gridX < gridRight) {
-            drawLine(
-                color = gridColor,
-                start = Offset(gridX, gridTop),
-                end = Offset(gridX, gridBottom),
-                strokeWidth = gridLineWidth
-            )
-            gridX += cellSize
-        }
-
-        var gridY = gridTop + cellSize
-        while (gridY < gridBottom) {
-            drawLine(
-                color = gridColor,
-                start = Offset(gridLeft, gridY),
-                end = Offset(gridRight, gridY),
-                strokeWidth = gridLineWidth
-            )
-            gridY += cellSize
-        }
-
-        val step = 2f
-        val startX = gridLeft
-        val endX = gridRight
-
-        val upperPath = Path()
-        var firstUpperPoint = true
-
-        for (x in 0..width.toInt() step step.toInt()) {
-            val xf = x.toFloat()
-            if (xf < startX || xf > endX) continue
-
-            val normalizedX = (xf - startX) / (endX - startX)
-            val edgeFactor = sin(normalizedX * PI.toFloat())
-            val wave = sin(normalizedX * 12f + phase) * 0.5f +
-                    sin(normalizedX * 23f + phase * 1.7f) * 0.3f +
-                    sin(normalizedX * 37f + phase * 2.3f) * 0.2f
-            val y = midY - (currentAmplitude * 0.35f + currentAmplitude * 0.65f * abs(wave)) * edgeFactor
-
-            if (firstUpperPoint) {
-                upperPath.moveTo(xf, y)
-                firstUpperPoint = false
-            } else {
-                upperPath.lineTo(xf, y)
-            }
-        }
-
-        drawPath(
-            path = upperPath,
-            color = color,
-            style = Stroke(
-                width = 4f,
-                cap = StrokeCap.Round
-            )
-        )
-
-        val lowerPath = Path()
-        var firstLowerPoint = true
-
-        for (x in 0..width.toInt() step step.toInt()) {
-            val xf = x.toFloat()
-            if (xf < startX || xf > endX) continue
-
-            val normalizedX = (xf - startX) / (endX - startX)
-            val edgeFactor = sin(normalizedX * PI.toFloat())
-            val wave = sin(normalizedX * 12f + phase + PI.toFloat()) * 0.5f +
-                    sin(normalizedX * 23f + phase * 1.7f + PI.toFloat()) * 0.3f +
-                    sin(normalizedX * 37f + phase * 2.3f + PI.toFloat()) * 0.2f
-            val y = midY + (currentAmplitude * 0.35f + currentAmplitude * 0.65f * abs(wave)) * edgeFactor
-
-            if (firstLowerPoint) {
-                lowerPath.moveTo(xf, y)
-                firstLowerPoint = false
-            } else {
-                lowerPath.lineTo(xf, y)
-            }
-        }
-
-        drawPath(
-            path = lowerPath,
-            color = color.copy(alpha = 0.85f),
-            style = Stroke(
-                width = 3.5f,
-                cap = StrokeCap.Round
-            )
-        )
-
-        val connectorLength = 8f
-
-        drawLine(
-            color = color,
-            start = Offset(startX, midY),
-            end = Offset(startX + connectorLength, midY),
-            strokeWidth = 4f,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(endX, midY),
-            end = Offset(endX - connectorLength, midY),
-            strokeWidth = 4f,
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-private data class Tentacle(
-    val baseX: Float,
-    val baseY: Float,
-    val endX: Float,
-    val endY: Float,
-    val swayAmp: Float,
-    val phase: Float,
-    val thickness: Float,
-    val inner: Boolean
-)
-
-private data class CircuitLine(
-    val points: List<Pair<Float, Float>>,
-    val dotAt: List<Int>,
-    val isFront: Boolean
-)
-
-private data class DomeBubble(
-    val x: Float,
-    val baseY: Float,
-    val speed: Float,
-    val phase: Float,
-    val radius: Float
-)
-
-private data class AmbientBubble(
-    val x: Float,
-    val startY: Float,
-    val endY: Float,
-    val speed: Float,
-    val phase: Float,
-    val radius: Float
-)
-
-private data class JetBubble(
-    val x0: Float,
-    val speed: Float,
-    val phase: Float,
-    val radius: Float
-)
-
-@Composable
 fun RobotSkin2(
     modifier: Modifier = Modifier,
     height: Dp = 85.dp,
@@ -11555,8 +11339,6 @@ private fun PromptInput(
         }
     }
 
-    val waveColor = if (currentMode == AIMode.CLOUD) Color(0xFF00B4D8) else colors.green
-
     val textColor = when {
         !isBound -> Color.Red
         remainingTimeText.contains("🔴") -> Color.Red
@@ -11592,31 +11374,22 @@ private fun PromptInput(
                     .height(20.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (isSpeaking) {
-                    VoiceWaveAnimation(
-                        color = waveColor,
-                        modifier = Modifier
-                            .fillMaxWidth(0.6f)
-                            .fillMaxHeight()
-                    )
-                } else {
-                    Text(
-                        text = when {
-                            !isBound -> "🔴 Приложение заблокировано"
-                            printedText.isNotEmpty() -> printedText
-                            modelName.isNotEmpty() -> "✅ Модель: $modelName"
-                            else -> "✅ Приложение привязано"
-                        },
-                        color = textColor,
-                        fontSize = 8.sp,
-                        fontFamily = colors.chatFont,
-                        modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .offset(x = offsetX.dp),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                Text(
+                    text = when {
+                        !isBound -> "🔴 Приложение заблокировано"
+                        printedText.isNotEmpty() -> printedText
+                        modelName.isNotEmpty() -> "✅ Модель: $modelName"
+                        else -> "✅ Приложение привязано"
+                    },
+                    color = textColor,
+                    fontSize = 8.sp,
+                    fontFamily = colors.chatFont,
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .offset(x = offsetX.dp),
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
 
             Row(
