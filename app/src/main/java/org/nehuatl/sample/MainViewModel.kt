@@ -1205,7 +1205,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                             _cloudState.value = currentState.copy(tokensGenerated = event.tokenCount)
                         }
                     }
-                                                                               is CloudAIEvent.Done -> {
+                 is CloudAIEvent.Done -> {
     _cloudState.value = CloudAIState.Completed(event.tokenCount, event.duration)
     val fullText = event.fullText
     if (fullText.isNotEmpty()) {
@@ -1247,9 +1247,12 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
             if (commands.isNotEmpty()) {
                 scope.launch {
+                    // Даём полсекунды на инициализацию (оверлей, анимации),
+                    // потом выполняем команды с интервалом 5 сек.
+                    delay(500)
                     for (cmd in commands) {
                         executeAvatarCommand(cmd)
-                        delay(4000)
+                        delay(5000)
                     }
                 }
             }
@@ -1370,12 +1373,14 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
                 releaseVisionModel()
             }
 
-            // Команды выполняются по очереди с паузой 2000 мс
+            // Даём полсекунды на инициализацию (оверлей, анимации),
+            // потом выполняем команды с интервалом 5 сек.
             if (commands.isNotEmpty()) {
                 scope.launch {
+                    delay(500)
                     for (cmd in commands) {
                         executeAvatarCommand(cmd)
-                        delay(2000)
+                        delay(5000)
                     }
                 }
             }
