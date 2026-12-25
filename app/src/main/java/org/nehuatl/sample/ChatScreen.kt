@@ -1969,6 +1969,47 @@ LaunchedEffect(isSpeaking) {
     } // Закрытие CompositionLocalProvider
 }
 
+private data class Tentacle(
+    val baseX: Float,
+    val baseY: Float,
+    val endX: Float,
+    val endY: Float,
+    val swayAmp: Float,
+    val phase: Float,
+    val thickness: Float,
+    val inner: Boolean
+)
+
+private data class CircuitLine(
+    val points: List<Pair<Float, Float>>,
+    val dotAt: List<Int>,
+    val isFront: Boolean
+)
+
+private data class DomeBubble(
+    val x: Float,
+    val baseY: Float,
+    val speed: Float,
+    val phase: Float,
+    val radius: Float
+)
+
+private data class AmbientBubble(
+    val x: Float,
+    val startY: Float,
+    val endY: Float,
+    val speed: Float,
+    val phase: Float,
+    val radius: Float
+)
+
+private data class JetBubble(
+    val x0: Float,
+    val speed: Float,
+    val phase: Float,
+    val radius: Float
+)
+
 @Composable
 fun RobotSkin2(
     modifier: Modifier = Modifier,
