@@ -340,19 +340,25 @@ class FloatingRobotService : LifecycleService() {
 
         when (intent?.action) {
             ACTION_STOP -> {
-                // Поднимаем MainActivity на передний план (из foreground-сервиса
-                // это разрешено, в отличие от Application-контекста).
+                // 1. СНАЧАЛА мгновенно убираем оверлей и сбрасываем флаг
+                removeRobotOverlay()
+                isRunning = false
+                MainViewModel.instance?.setFloatingRunning(false)
+                Log.d(TAG, "ACTION_STOP: overlay removed immediately")
+
+                // 2. Потом поднимаем MainActivity
                 try {
-                    val openIntent = Intent(this, MainActivity::class.java)
-                    openIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    val openIntent = Intent(this, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    }
                     startActivity(openIntent)
                     Log.d(TAG, "ACTION_STOP: MainActivity поднята на передний план")
                 } catch (e: Exception) {
                     Log.w(TAG, "ACTION_STOP: не удалось поднять MainActivity: ${e.message}")
                 }
-                // Убираем уведомление и останавливаем foreground,
-                // чтобы onDestroy вызвался сразу и оверлей исчез.
+
+                // 3. Корректно завершаем жизненный цикл сервиса
                 stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
