@@ -654,11 +654,10 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(speakStartTrigger, pendingTextToPrint) {
-        if (speakStartTrigger && pendingTextToPrint.isNotEmpty() && !pendingTextPrinted) {
+    LaunchedEffect(pendingTextToPrint) {
+        if (pendingTextToPrint.isNotEmpty() && !pendingTextPrinted) {
             pendingTextPrinted = true
             // Печать финального текста началась — «Готовлю озвучку» больше не актуально.
-            // Сбрасываем сразу, не дожидаясь SPEAK_START/5-секундной страховки.
             viewModel.setPreparingSpeech(false)
             var runningText = ""
             for (i in pendingTextToPrint.indices) {
@@ -667,8 +666,6 @@ fun ChatScreen(
                 delay(50)
             }
             viewModel.clearPendingText()
-            // Печать закончилась — сбрасываем флаг, чтобы следующее сообщение
-            // могло печататься (независимо от isSpeaking).
             pendingTextPrinted = false
         }
     }
