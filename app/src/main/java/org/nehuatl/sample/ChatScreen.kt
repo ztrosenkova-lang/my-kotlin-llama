@@ -9339,6 +9339,15 @@ private fun BibliotekaDialog(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
         if (treeUri != null && selectedFiles.isNotEmpty()) {
+            // Сохраняем разрешение на папку — иначе createDocument вернёт null.
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (e: Exception) {
+                android.util.Log.w("Biblioteka", "takePersistableUriPermission failed: ${e.message}")
+            }
             viewModel.exportFilesToDisk(context, treeUri, selectedFiles.toList()) { count ->
                 viewModel.appendSystemMessage("📤 Экспортировано файлов: $count")
                 isSelectionMode = false
