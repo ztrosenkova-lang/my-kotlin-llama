@@ -351,6 +351,9 @@ class FloatingRobotService : LifecycleService() {
                 } catch (e: Exception) {
                     Log.w(TAG, "ACTION_STOP: не удалось поднять MainActivity: ${e.message}")
                 }
+                // Убираем уведомление и останавливаем foreground,
+                // чтобы onDestroy вызвался сразу и оверлей исчез.
+                stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
             }
