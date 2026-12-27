@@ -326,6 +326,7 @@ fun ChatScreen(
     val robotJumpSignal by viewModel.robotJumpSignal.collectAsStateWithLifecycle(initialValue = false)
     val pendingTextToPrint by viewModel.pendingTextToPrint.collectAsStateWithLifecycle(initialValue = "")
     val isDarkTheme by viewModel.isDarkTheme.collectAsStateWithLifecycle(initialValue = false)
+    val isChatScreenVisible by viewModel.isChatScreenVisible.collectAsStateWithLifecycle(initialValue = false)
     val showBrainEditorState by viewModel.showBrainEditor.collectAsStateWithLifecycle(initialValue = false)
     val showChatEditorState by viewModel.showChatEditor.collectAsStateWithLifecycle(initialValue = false)
     val isFloatingRobotRunning by viewModel.floatingRobotRunning.collectAsStateWithLifecycle(initialValue = false)
@@ -1188,8 +1189,10 @@ LaunchedEffect(isSpeaking) {
 
     // Обновляем состояние аватара для системного промпта.
     // Модель будет знать, где робот, и не будет слать бессмысленные команды.
-    LaunchedEffect(robotIsLanded, robotOnOrbit, isFloatingRobotRunning) {
+    LaunchedEffect(robotIsLanded, robotOnOrbit, isFloatingRobotRunning, isChatScreenVisible) {
         val state = when {
+            // Приложение на переднем плане — робот в приложении, даже если сервис запущен
+            isChatScreenVisible -> "Аватар в приложении, на экране"
             FloatingRobotService.isRunning -> "Аватар в оверлее (плавающий робот на рабочем столе)"
             robotOnOrbit -> "Аватар на орбите (в шапке приложения, не на экране)"
             robotIsLanded -> "Аватар в приложении, на экране"
