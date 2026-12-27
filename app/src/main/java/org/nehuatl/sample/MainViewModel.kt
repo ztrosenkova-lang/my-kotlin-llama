@@ -2365,14 +2365,26 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
         scope.launch(Dispatchers.IO) {
             var count = 0
             val timestamp = System.currentTimeMillis()
+
+            // Берём docUri папки из treeUri (createDocument ждёт URI папки, а не tree).
+            val parentDocUri = try {
+                val docId = android.provider.DocumentsContract.getTreeDocumentId(treeUri)
+                android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+            } catch (e: Exception) {
+                Log.e(TAG, "exportFilesToDisk: не удалось получить docUri папки: ${e.message}")
+                withContext(Dispatchers.Main) { onDone(0) }
+                return@launch
+            }
+
             for (file in files) {
                 try {
                     val baseName = file.nameWithoutExtension
                     val ext = file.name.substringAfterLast('.', "")
                     val newName = if (ext.isEmpty()) "${baseName}_$timestamp" else "${baseName}_${timestamp}.$ext"
-                    val mime = getMimeType(file.name)
+                    var mime = getMimeType(file.name)
+                    if (mime == "*/*") mime = "application/octet-stream"
                     val docUri = android.provider.DocumentsContract.createDocument(
-                        contentResolver, treeUri, mime, newName
+                        contentResolver, parentDocUri, mime, newName
                     ) ?: continue
                     contentResolver.openOutputStream(docUri)?.use { out ->
                         file.inputStream().use { it.copyTo(out) }
@@ -2385,7 +2397,6 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
             withContext(Dispatchers.Main) { onDone(count) }
         }
     }
-
     /**
      * Удаляет выбранные файлы (встроенные пропускает).
      * Возвращает количество удалённых.
