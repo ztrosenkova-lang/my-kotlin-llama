@@ -403,6 +403,11 @@ class FloatingRobotService : LifecycleService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         Log.d(TAG, "onTaskRemoved: app task swiped away, stopping service")
+        removeRobotOverlay()
+        isRunning = false
+        MainViewModel.instance?.setFloatingRunning(false)
+        FirebaseChatManager.setOnline(false)
+        stopForeground(true)
         stopSelf()
     }
 
@@ -546,15 +551,7 @@ class FloatingRobotService : LifecycleService() {
                             params.x = params.x.coerceIn(minX.toInt(), maxX.toInt())
                             params.y = params.y.coerceIn(minY.toInt(), maxY.toInt())
 
-                            // Синхронизируем baselineX/baselineY — чтобы bob/sway/jump
-                            // не дёрнулись после изменения размера окна.
-                            if (baselineY >= 0) {
-                                baselineY = baselineY - deltaY
-                            }
-                            if (baselineX >= 0) {
-                                baselineX = baselineX - deltaX
-                            }
-                            // И сразу пересчитываем baseline под новые границы.
+                            // Пересчитываем baseline под новые границы окна.
                             baselineX = params.x
                             baselineY = params.y
 
