@@ -629,12 +629,10 @@ fun ChatScreen(
         robotOnOrbit = false
     }
 }
-            LaunchedEffect(robotOnOrbit, showMessenger) {
-        if (robotOnOrbit && !showMessenger) {
-            while (true) {
-                robotOrbitAngle += 0.01f
-                delay(16)
-            }
+    LaunchedEffect(robotOnOrbit, showMessenger) {
+        while (robotOnOrbit && !showMessenger) {
+            robotOrbitAngle += 0.01f
+            delay(16)
         }
     }
 
