@@ -655,7 +655,7 @@ class MainViewModel(application: Application, val contentResolver: ContentResolv
 
         // Хвост чата без последнего сообщения пользователя
         val historyWithoutLast = if (lastUserMessage != null) {
-            history.dropLastWhile { it === lastUserMessage }
+            history.dropLastWhile { it.role == "user" && it.text == lastUserMessage.text }
         } else {
             history
         }
