@@ -201,6 +201,9 @@ class TtsService : Service() {
                     return
                 }
                 val audio = tts.generate(filtered, sid = 0, speed = 0.85f)
+                // Гарантируем, что родительская директория существует
+                val file = java.io.File(filePath)
+                file.parentFile?.mkdirs()
                 audio.save(filename = filePath)
                 sendBroadcast(Intent(ACTION_SYNTHESIZE_DONE).apply {
                     setPackage(packageName)
@@ -280,6 +283,17 @@ class TtsService : Service() {
                 Log.d(TAG, "SPEAK_END broadcast sent")
             } catch (e: Exception) {
                 Log.e(TAG, "TTS playback error: ${e.message}", e)
+                // ГАРАНТИРОВАННО освобождаем ресурсы при ошибке
+                audioTrack?.let {
+                    try {
+                        if (it.playState == AudioTrack.PLAYSTATE_PLAYING) it.stop()
+                        it.release()
+                    } catch (ex: Exception) {
+                        Log.e(TAG, "Error releasing audioTrack: ${ex.message}")
+                    }
+                }
+                audioTrack = null
+
                 val endIntent = Intent(ACTION_SPEAK_END).apply {
                     setPackage(packageName)
                 }
@@ -313,18 +327,17 @@ class TtsService : Service() {
     }
 
     private fun copyAssets(path: String) {
-        val assets: Array<String>?
         try {
-            assets = application.assets.list(path)
-            if (assets!!.isEmpty()) {
+            val assets = application.assets.list(path)
+            if (assets.isNullOrEmpty()) {
                 copyFile(path)
             } else {
                 val fullPath = "${getExternalFilesDir(null)}/$path"
                 val dir = File(fullPath)
                 dir.mkdirs()
-                for (asset in assets.iterator()) {
-                    val p: String = if (path == "") "" else path + "/"
-                    copyAssets(p + asset)
+                for (asset in assets) {
+                    val p = if (path.isEmpty()) "" else "$path/"
+                    copyAssets("$p$asset")
                 }
             }
         } catch (ex: Exception) {
@@ -335,13 +348,14 @@ class TtsService : Service() {
     private fun copyFile(filename: String) {
         try {
             val istream = application.assets.open(filename)
-            val newFilename = getExternalFilesDir(null).toString() + "/" + filename
+            val newFilename = "${getExternalFilesDir(null)}/$filename"
+            // Гарантируем, что родительская папка существует
+            File(newFilename).parentFile?.mkdirs()
             val ostream = FileOutputStream(newFilename)
-            val buffer = ByteArray(1024)
-            var read = 0
-            while (read != -1) {
+            val buffer = ByteArray(8192)
+            var read: Int
+            while (istream.read(buffer).also { read = it } != -1) {
                 ostream.write(buffer, 0, read)
-                read = istream.read(buffer)
             }
             istream.close()
             ostream.flush()
