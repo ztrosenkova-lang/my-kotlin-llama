@@ -47,13 +47,24 @@ class VoiceRecognizer(
                             SpeechRecognizer.ERROR_NETWORK -> "Сеть недоступна"
                             SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Сеть не отвечает"
                             SpeechRecognizer.ERROR_NO_MATCH -> "Не распознано"
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Занято"
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Распознаватель занят"
                             SpeechRecognizer.ERROR_SERVER -> "Ошибка сервера"
                             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Молчание"
                             else -> "Ошибка $error"
                         }
                         Log.w(TAG, "Recognition error: $msg")
                         onError(msg)
+
+                        // При критических системных ошибках уничтожаем экземпляр,
+                        // чтобы при следующем вызове start() он пересоздался заново.
+                        if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                            error == SpeechRecognizer.ERROR_CLIENT ||
+                            error == SpeechRecognizer.ERROR_SERVER) {
+                            destroy()
+                        } else {
+                            // При обычных ошибках (NO_MATCH, SPEECH_TIMEOUT) просто останавливаем прослушивание
+                            stop()
+                        }
                     }
 
                     override fun onResults(results: Bundle?) {
