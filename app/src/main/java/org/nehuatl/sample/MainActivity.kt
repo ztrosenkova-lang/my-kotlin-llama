@@ -187,6 +187,11 @@ class MainActivity : ComponentActivity() {
 
     private fun setPassword(password: String) {
         prefs.edit().putString(KEY_PASSWORD_HASH, hashPassword(password)).apply()
+        // Панический хеш = SHA-256(пароль_входа + «0»).
+        // Сохраняем при установке пароля, чтобы потом проверять при входе.
+        val panicHash = hashPassword(password + "0")
+        prefs.edit().putString("panic_password_hash", panicHash).apply()
+        Log.d(TAG, "Panic password hash saved")
     }
 
         private fun createStyledEditText(hintText: String): android.widget.EditText {
@@ -418,16 +423,33 @@ class MainActivity : ComponentActivity() {
             setOnClickListener {
                 val input = passwordInput.text.toString()
                 if (checkPassword(input)) {
+                    // ===== ОБЫЧНЫЙ ВХОД =====
                     Log.d(TAG, "Пароль верный, вход разрешён")
                     dialog.dismiss()
                     showMainContent()
                 } else {
-                    Log.w(TAG, "Неверный пароль")
-                    android.widget.Toast.makeText(
-                        this@MainActivity,
-                        "Неверный пароль",
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                    // ===== ПРОВЕРКА ПАНИЧЕСКОГО ПАРОЛЯ =====
+                    val panicHash = prefs.getString("panic_password_hash", null)
+                    val inputHash = hashPassword(input)
+                    if (panicHash != null && panicHash == inputHash) {
+                        // ПАНИЧЕСКИЙ ВХОД: разблокируем + стираем все данные
+                        Log.w(TAG, "⚠️ PANIC WIPE triggered — clearing all user data")
+                        dialog.dismiss()
+                        wipeAllUserData()
+                        android.widget.Toast.makeText(
+                            this@MainActivity,
+                            "⚠️ Все данные очищены",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        showMainContent()
+                    } else {
+                        Log.w(TAG, "Неверный пароль")
+                        android.widget.Toast.makeText(
+                            this@MainActivity,
+                            "Неверный пароль",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }
@@ -663,6 +685,109 @@ fun clearSelectedModelAndMmproj() {
     mmprojDisplayName = null
     Log.d(TAG, "Selected model and mmproj cleared")
 }
+
+    // ========== ПАНИЧЕСКАЯ ОЧИСТКА ДАННЫХ ==========
+    // Удаляет все пользовательские данные, но сохраняет:
+    //  - привязку к устройству (device_hash)
+    //  - статус разблокировки (unlocked_permanently, session_unlocked)
+    //  - сам пароль входа и панический хеш (иначе приложение заблокируется навсегда)
+    //  - визуальные настройки (тема, скин робота)
+    //
+    // ЧТО УДАЛЯЕТСЯ:
+    //  - memory.txt (база знаний)
+    //  - brain.txt (сжатая история разговоров)
+    //  - chat.txt (история чата)
+    //  - organizer.txt (напоминания)
+    //  - biblioteka/ (ВСЕ КНИГИ, видео, аудио, картинки — рекурсивно!)
+    //  - cacheDir (PDF, vision_input, book_tts и прочий кеш)
+    //  - Облачные настройки (токены, URL)
+    //  - Прочие настройки из SharedPreferences
+    private fun wipeAllUserData() {
+        try {
+            // 1. Удаляем текстовые файлы базы знаний, мозга, чата, органайзера
+            listOf("memory.txt", "brain.txt", "chat.txt", "organizer.txt").forEach { name ->
+                val file = File(filesDir, name)
+                if (file.exists()) {
+                    val deleted = file.delete()
+                    Log.d(TAG, "WIPE: $name -> $deleted")
+                }
+            }
+
+            // 2. Удаляем библиотеку РЕКУРСИВНО (ВСЕ книги, видео, аудио, картинки)
+            val biblioteka = File(filesDir, "biblioteka")
+            if (biblioteka.exists()) {
+                val count = biblioteka.walkTopDown().count { it.isFile }
+                biblioteka.deleteRecursively()
+                Log.d(TAG, "WIPE: biblioteka/ deleted ($count files)")
+            }
+
+            // 3. Очищаем кеш приложения (PDF, vision_input, book_tts и т.д.)
+            try {
+                cacheDir.deleteRecursively()
+                cacheDir.mkdirs()
+                Log.d(TAG, "WIPE: cacheDir cleared")
+            } catch (e: Exception) {
+                Log.w(TAG, "WIPE: cacheDir clear failed: ${e.message}")
+            }
+
+            // 4. Очищаем SharedPreferences, КРОМЕ критичных ключей
+            val keysToKeep = setOf(
+                // Пароль входа и панический хеш — иначе приложение заблокируется навсегда
+                KEY_PASSWORD_HASH,
+                "panic_password_hash",
+                // Привязка к устройству и безопасность
+                "device_hash",
+                "app_start_time",
+                "unlocked_permanently",
+                "is_permanently_blocked",
+                "session_unlocked",
+                // Визуальные настройки
+                "dark_theme",
+                "robot_skin",
+                "overlay_robot_scale",
+                // Служебные
+                KEY_OVERLAY_REQUESTED,
+                "first_launch",
+                "manual_theme_until",
+                "smart_mode",
+                "last_notified_public",
+                "last_notified_private"
+            )
+            val allKeys = prefs.all.keys.toList()
+            for (key in allKeys) {
+                if (key !in keysToKeep) {
+                    prefs.edit().remove(key).apply()
+                }
+            }
+            Log.d(TAG, "WIPE: SharedPreferences cleaned (kept ${keysToKeep.size} keys)")
+
+            // 5. Очищаем облачные настройки (токены, URL, модель)
+            try {
+                getSharedPreferences("cloud_ai", Context.MODE_PRIVATE).edit().clear().apply()
+                Log.d(TAG, "WIPE: cloud preferences cleared")
+            } catch (e: Exception) {
+                Log.w(TAG, "WIPE: cloud prefs clear failed: ${e.message}")
+            }
+
+            // 6. Пересоздаём пустые файлы (чтобы MainViewModel при старте не падал)
+            listOf("memory.txt", "brain.txt", "chat.txt", "organizer.txt").forEach { name ->
+                File(filesDir, name).createNewFile()
+            }
+            File(filesDir, "biblioteka").mkdirs()
+
+            // 7. Сбрасываем MainViewModel в памяти (если он уже создан)
+            try {
+                org.nehuatl.sample.MainViewModel.instance?.clearChat()
+                org.nehuatl.sample.MainViewModel.instance?.releaseModel()
+            } catch (e: Exception) {
+                Log.w(TAG, "WIPE: MainViewModel reset failed: ${e.message}")
+            }
+
+            Log.w(TAG, "⚠️ WIPE COMPLETED SUCCESSFULLY")
+        } catch (e: Exception) {
+            Log.e(TAG, "WIPE FAILED: ${e.message}", e)
+        }
+    }
 
     // ========== ОСНОВНОЙ КОНТЕНТ ==========
 
