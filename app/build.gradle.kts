@@ -134,10 +134,10 @@ val ttsModelArchive = file("${layout.buildDirectory.get().asFile}/tts-model/vits
 val ttsModelUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ru_RU-ruslan-medium.tar.bz2"
 
 val visionModelDir = file("$projectDir/src/main/assets/vision")
-val visionModelFile = File(visionModelDir, "gemma-3-4b-it-Q4_K_M.gguf")
-val visionMmprojFile = File(visionModelDir, "mmproj-model-f16.gguf")
-val visionModelUrl = "https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf"
-val visionMmprojUrl = "https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF/resolve/main/mmproj-model-f16.gguf"
+val visionModelFile = File(visionModelDir, "SmolVLM-256M-Instruct-Q4_K_M.gguf")
+val visionMmprojFile = File(visionModelDir, "mmproj-SmolVLM-256M-Instruct-f16.gguf")
+val visionModelUrl = "https://huggingface.co/pierretokns/SmolVLM-256M-Instruct-GGUF/resolve/main/SmolVLM-256M-Instruct-Q4_K_M.gguf"
+val visionMmprojUrl = "https://huggingface.co/pierretokns/SmolVLM-256M-Instruct-GGUF/resolve/main/mmproj-SmolVLM-256M-Instruct-f16.gguf"
 
 tasks.register("downloadSherpaAar") {
     doLast {
@@ -257,7 +257,7 @@ tasks.register("downloadVisionModel") {
 
         visionModelDir.mkdirs()
 
-        println("Downloading Gemma 3 4B model from $visionModelUrl")
+        println("Downloading SmolVLM-256M model from $visionModelUrl")
         val modelConnection = URL(visionModelUrl).openConnection() as HttpURLConnection
         modelConnection.instanceFollowRedirects = true
         modelConnection.connectTimeout = 60000
@@ -274,7 +274,7 @@ tasks.register("downloadVisionModel") {
             throw GradleException("Downloaded model is too small (${visionModelFile.length()} bytes). Download failed.")
         }
 
-        println("Downloading Gemma 3 4B mmproj from $visionMmprojUrl")
+        println("Downloading SmolVLM-256M mmproj from $visionMmprojUrl")
         val mmprojConnection = URL(visionMmprojUrl).openConnection() as HttpURLConnection
         mmprojConnection.instanceFollowRedirects = true
         mmprojConnection.connectTimeout = 60000
