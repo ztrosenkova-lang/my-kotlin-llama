@@ -1677,7 +1677,7 @@ private val AVATAR_PROMPT = """
         }
     }
 
-            // ========== VISION-МОДЕЛЬ (SmolVLM2-500M) ==========
+     // ========== VISION-МОДЕЛЬ (SmolVLM-256M) ==========
 
     private fun copyAssetToFiles(assetName: String, destFileName: String): String? {
         return try {
@@ -1706,9 +1706,9 @@ private val AVATAR_PROMPT = """
             val totalGb = mi.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0)
             Log.d(TAG, "RAM: свободно $availGb ГБ, всего $totalGb ГБ")
 
-            // Свободно >= 0.8 ГБ — точно хватит (после выгрузки текстовой модели).
-            // Или всего >= 3 ГБ — телефон достаточно мощный, чтобы загрузить vision.
-            availGb >= 2.5 || totalGb >= 6.0
+            // SmolVLM-256M очень лёгкая (~300 МБ весов).
+            // Свободно >= 0.5 ГБ — хватит. Или всего >= 2 ГБ.
+            availGb >= 0.5 || totalGb >= 2.0
         } catch (e: Exception) {
             Log.e(TAG, "Ошибка проверки RAM: ${e.message}")
             false
@@ -1749,8 +1749,8 @@ private val AVATAR_PROMPT = """
 
                 _visionPhase.value = VisionPhase.LOADING_VISION
 
-                val modelPath = copyAssetToFiles("gemma-3-4b-it-Q4_K_M.gguf", "gemma-3-4b-it-Q4_K_M.gguf")
-                val mmprojPath = copyAssetToFiles("mmproj-model-f16.gguf", "mmproj-model-f16.gguf")
+                val modelPath = copyAssetToFiles("SmolVLM-256M-Instruct-Q4_K_M.gguf", "SmolVLM-256M-Instruct-Q4_K_M.gguf")
+                val mmprojPath = copyAssetToFiles("mmproj-SmolVLM-256M-Instruct-f16.gguf", "mmproj-SmolVLM-256M-Instruct-f16.gguf")
                 Log.d(TAG, "ensureVisionModelLoaded: modelPath=$modelPath, mmprojPath=$mmprojPath")
 
                 if (modelPath == null || mmprojPath == null) {
@@ -1794,8 +1794,8 @@ private val AVATAR_PROMPT = """
     }
 
     /**
-     * Выгружает vision-модель (SmolVLM2) без восстановления локальной текстовой модели.
-     * Используется в облачном режиме: после описания картинки SmolVLM2 не нужен,
+     * Выгружает vision-модель (SmolVLM-256M) без восстановления локальной текстовой модели.
+     * Используется в облачном режиме: после описания картинки SmolVLM-256M не нужен,
      * а локальная текстовая модель не загружалась.
      */
     fun releaseVisionModel() {
@@ -4229,13 +4229,10 @@ private val AVATAR_PROMPT = """
 
                             val effectivePrompt = if (imagePath != null && prompt.isBlank()) {
     // Разные VLM-модели лучше понимают разные промпты.
-    val isQwenModel = currentModelName.contains("Qwen", ignoreCase = true) ||
-                      currentModelName.contains("qwen", ignoreCase = true)
-    val isGemmaModel = currentModelName.contains("gemma", ignoreCase = true) ||
-                       currentModelName.contains("Gemma", ignoreCase = true)
+    val isSmolVLM = currentModelName.contains("SmolVLM", ignoreCase = true) ||
+                    currentModelName.contains("smolvlm", ignoreCase = true)
     when {
-        isQwenModel -> "Опиши это изображение."
-        isGemmaModel -> "Describe this image."
+        isSmolVLM -> "What do you see?"
         else -> "Describe this image in detail."
     }
 } else {
